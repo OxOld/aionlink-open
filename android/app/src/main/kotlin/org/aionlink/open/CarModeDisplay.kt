@@ -81,7 +81,7 @@ class CarModeDisplay(
             val virtual = context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
                 "AionLink-car", width, height, DENSITY, input,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-            ) ?: error("No virtual display")
+            ) ?: error("无虚拟显示屏")
             display = virtual
             presentation = if (!externalContent) object : Presentation(context, virtual.display) {
                 override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,7 +139,7 @@ class CarModeDisplay(
         try { codec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, target) }) }
         catch (_: IllegalStateException) { return }
         relay?.frameDivisor = if (step == 2) 2 else 1
-        onNote("Térmico: estado $status; vídeo ${target / 1000} kbps" + if (step == 2 && relay != null) ", mitad de cuadros" else "")
+        onNote("热点：状态$status；视频${target / 1000} kbps" + if (step == 2 && relay != null) "，半身照" else "")
     }
 
     fun requestKeyframe() {
@@ -227,7 +227,7 @@ class CarDashboardView(context: Context) : LinearLayout(context) {
         orientation = HORIZONTAL
         setBackgroundColor(0xFF0B0F14.toInt())
         setPadding(dp(32), dp(32), dp(32), dp(32))
-        addView(column(1f, clock, date, battery, text(20f, color = 0xFF64748B.toInt()).apply { text = "AionLink · Modo coche" }))
+        addView(column(1f, clock, date, battery, text(20f, color = 0xFF64748B.toInt()).apply { text = "AionLink · 汽车模式" }))
         addView(card(1.3f).apply {
             addView(mediaApp); addView(mediaTitle); addView(mediaArtist)
             addView(LinearLayout(context).apply {
@@ -244,12 +244,12 @@ class CarDashboardView(context: Context) : LinearLayout(context) {
 
     private fun render(info: CarInfo) {
         val access = CarInfoListener.granted(context)
-        mediaApp.text = info.mediaApp ?: "Música"
-        mediaTitle.text = info.mediaTitle ?: if (access) "Nada en reproducción" else "Activa el acceso a notificaciones en AionLink"
+        mediaApp.text = info.mediaApp ?: "音乐"
+        mediaTitle.text = info.mediaTitle ?: if (access) "无正在播放的内容" else "在 AionLink 中启用通知访问权限"
         mediaArtist.text = info.mediaArtist ?: ""
         playButton.text = if (info.mediaPlaying) "⏸" else "▶"
-        navTitle.text = info.navTitle ?: "Sin navegación activa"
-        navText.text = info.navText ?: if (access) "Inicia una ruta en Maps o Waze en el teléfono" else ""
+        navTitle.text = info.navTitle ?: "无正在进行的导航"
+        navText.text = info.navText ?: if (access) "在手机上通过“地图”或 Waze 导航开始路线" else ""
         navIcon.setImageBitmap(info.navIcon)
         navIcon.visibility = if (info.navIcon != null) View.VISIBLE else View.GONE
     }
@@ -264,7 +264,7 @@ class CarDashboardView(context: Context) : LinearLayout(context) {
             if (raw >= 0 && scale > 0) raw * 100 / scale else null
         }
         val charging = status?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)?.let { it != 0 } == true
-        battery.text = level?.let { "Teléfono: $it %" + if (charging) " · cargando" else "" } ?: ""
+        battery.text = level?.let { "电话：$it %" + if (charging) "载入中" else "" } ?: ""
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()

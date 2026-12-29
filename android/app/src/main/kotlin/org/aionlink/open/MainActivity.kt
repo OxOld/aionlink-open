@@ -49,7 +49,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     val bootstrap = BleNegotiator(application)
     val network = P2pConnector(application)
     val session = SessionCoordinator(ICCOAProtocolAdapter())
-    private val mutableEvents = MutableStateFlow(listOf("Cliente de investigación iniciado. Compatibilidad sin verificar."))
+    private val mutableEvents = MutableStateFlow(listOf("已启动调查客户端。兼容性未经验证。"))
     val events = mutableEvents.asStateFlow()
     val usb = UsbAccessoryClient(application, ::event)
     val savings = PhoneSavings(application, ::event)
@@ -64,7 +64,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     fun startDisplayProbe() {
         if (displayProbe != null || VirtualProbeService.running.value) return
         if (projection.active || ProjectionService.captureReady) {
-            event("Detén la proyección y la captura antes de iniciar la sonda local")
+            event("在启动本地探头之前，请停止投影和采集。")
             return
         }
         // Long enough for several reports with the phone locked: a brief lock says little.
@@ -72,11 +72,11 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             displayProbe = OwnDisplayProbe(getApplication(), onReport = ::event)
             displayProbe?.start()
             mutableProbeRunning.value = true
-            event("Sonda local iniciada durante un máximo de 11 minutos; apaga la pantalla y después exporta el diagnóstico")
+            event("本地探测已启动，最长持续 11 分钟；请关闭屏幕，然后导出诊断结果。")
             probeHandler.postDelayed(probeEnd, 11 * 60_000L)
         } catch (error: RuntimeException) {
             displayProbe?.close(); displayProbe = null
-            event("Sonda de pantalla propia falló: ${error.javaClass.simpleName}")
+            event("自有屏幕探头故障：${error.javaClass.simpleName}")
         }
     }
     fun stopDisplayProbe() {
@@ -86,7 +86,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     /** The activity-bound probe only; the foreground-service probe deliberately outlives the ViewModel. */
     private fun stopOwnDisplayProbe() {
         probeHandler.removeCallbacks(probeEnd)
-        displayProbe?.let { event("Sonda de pantalla propia terminada; vista=${it.framesRendered}; dibujo directo=${it.framesDrawn}; cuadros al encoder=${it.framesSubmitted}; H264=${it.framesEncoded}; reloj H264 no creciente=${it.timestampRegressions}"); it.close() }
+        displayProbe?.let { event("专用屏幕探头已完成；视图=${it.framesRendered}；直接绘图=${it.framesDrawn}；编码器帧数=${it.framesSubmitted}；H264=${it.framesEncoded}；H264 时钟未递增=${it.timestampRegressions}"); it.close() }
         displayProbe = null
         mutableProbeRunning.value = false
     }
@@ -101,7 +101,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
      * Reports frames every 5 s so the owner (or ADB) can see whether Android Auto renders there, also with the screen off.
      */
     fun startHeadunitPreview(activity: android.content.Context) {
-        if (headunitDisplay != null || projection.active) { event("Prueba local de Android Auto no iniciada: hay otra sesión activa"); return }
+        if (headunitDisplay != null || projection.active) { event("Android Auto 本地测试未启动：存在另一个活动会话"); return }
         val units = java.util.concurrent.atomic.AtomicLong()
         val streamer = org.aionlink.projection.TsRtpStreamer({ }, audio = true)
         val peak = java.util.concurrent.atomic.AtomicInteger(-1)
@@ -109,20 +109,20 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             // Same bitrate as a car session in car mode, so the test measures what the car receives.
             val display = CarModeDisplay(getApplication(), 1920, 960, 30, org.aionlink.projection.WfdFormats.relayBitrate(1920, 960, 30),
                 onAccessUnit = { unit, pts, key -> units.incrementAndGet(); synchronized(streamer) { streamer.onAccessUnit(unit, pts, key) } },
-                onError = { error -> probeHandler.post { event("Prueba Android Auto: error $error"); stopHeadunitPreview() } },
-                externalContent = true, onNote = { note -> probeHandler.post { event("Prueba Android Auto: $note") } })
+                onError = { error -> probeHandler.post { event("Android Auto 测试：错误 $error"); stopHeadunitPreview() } },
+                externalContent = true, onNote = { note -> probeHandler.post { event("Android Auto 测试：$note") } })
             display.start()
             headunitDisplay = display
             mutableHeadunitPreview.value = true
             CarModeService.start(getApplication())
-            val input = display.externalInputSurface() ?: error("Falta superficie de codificador")
-            event("Prueba local Android Auto: puente de superficie sin pantalla virtual")
+            val input = display.externalInputSurface() ?: error("缺少编码器表面")
+            event("Android Auto 本地测试：无虚拟屏幕的 Surface Bridge")
             val sound = try {
                 BridgeAudio({ frame, pts -> synchronized(streamer) { streamer.onAudioFrame(frame, pts) } },
-                    { error -> probeHandler.post { event("Prueba Android Auto: audio del puente detenido: $error") } },
+                    { error -> probeHandler.post { event("Android Auto 测试：桥接音频已停止：$error") } },
                     onLevel = { peak.set(it) }).also { headunitPreviewAudio = it; it.start() }
-            } catch (error: Exception) { event("Prueba Android Auto: audio del puente no iniciado: ${error.javaClass.simpleName}"); null }
-            HeadunitSurfaceBridge(getApplication(), input, sound) { result -> event("Prueba Android Auto: $result") }
+            } catch (error: Exception) { event("Android Auto 测试：桥接音频未启动：${error.javaClass.simpleName}"); null }
+            HeadunitSurfaceBridge(getApplication(), input, sound) { result -> event("Android Auto 测试：$result") }
                 .also { headunitPreviewBridge = it; it.start() }
             var last = 0L
             val tick = object : Runnable {
@@ -130,8 +130,8 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                     if (headunitDisplay !== display) return
                     val now = units.get()
                     val power = getApplication<Application>().getSystemService(android.os.PowerManager::class.java)
-                    event("Prueba Android Auto: H264 en 5 s=${now - last}; total=$now; cuadros del relé=${display.relayedFrames}; datagramas=${streamer.datagramsSent}; pantalla interactiva=${power.isInteractive}; " +
-                        "audio puente=${(headunitPreviewAudio?.bytesReceived ?: 0) / 1024} KiB, AAC=${streamer.audioFrames}, pico=${peak.get()}%")
+                    event("Android Auto 测试：H264 在 5 秒内=${now - last}；总计=$now；中继帧数=${display.relayedFrames}；数据报=${streamer.datagramsSent}；交互式屏幕=${power.isInteractive}；" +
+                        "音频桥接=${(headunitPreviewAudio?.bytesReceived ?: 0) / 1024} KiB，AAC=${streamer.audioFrames}，峰值=${peak.get()}%")
                     last = now
                     probeHandler.postDelayed(this, 5000)
                 }
@@ -140,7 +140,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         } catch (error: Exception) {
             headunitPreviewAudio?.close(); headunitPreviewAudio = null
             headunitDisplay?.close(); headunitDisplay = null; mutableHeadunitPreview.value = false
-            event("Prueba local de Android Auto falló: ${error.javaClass.simpleName}")
+            event("Android Auto 本地测试失败：${error.javaClass.simpleName}")
         }
     }
 
@@ -149,7 +149,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         val bridge = headunitPreviewBridge ?: return
         val next = org.aionlink.projection.CarKeys.KEYCODE_MEDIA_NEXT
         val sent = bridge.key(0, next) && bridge.key(1, next)
-        event("Prueba Android Auto: tecla siguiente ${if (sent) "enviada por el puente" else "no enviada (puente sin conexión)"}")
+        event("Android Auto 测试：下一键 ${if (sent) "enviada por el puente" else "no enviada (puente sin conexión)"}")
     }
 
     fun stopHeadunitPreview() {
@@ -157,7 +157,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         headunitPreviewAudio?.close(); headunitPreviewAudio = null
         headunitDisplay?.close()
         headunitDisplay = null
-        if (mutableHeadunitPreview.value) { CarModeService.stop(getApplication()); event("Prueba local de Android Auto detenida") }
+        if (mutableHeadunitPreview.value) { CarModeService.stop(getApplication()); event("Android Auto 本地测试已停止") }
         mutableHeadunitPreview.value = false
     }
 
@@ -165,17 +165,17 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     fun startVirtualDisplayProbe() {
         if (displayProbe != null || VirtualProbeService.running.value) return
         if (projection.active || ProjectionService.captureReady) {
-            event("Detén la proyección y la captura antes de iniciar la sonda local")
+            event("在启动本地探头之前，请停止投影和采集。")
             return
         }
         VirtualProbeService.onReport = { message -> probeHandler.post { event(message) } }
         VirtualProbeService.start(getApplication())
-        event("Sonda de pantalla virtual 1920x960 iniciada en servicio en primer plano; hasta 12 minutos; no es DeX ni transmite al coche")
+        event("1920x960 虚拟屏幕探针已在前台启动；最长 12 分钟；不是 DeX，也不传输到车载系统")
     }
     fun captureGranted(resultCode: Int, data: android.content.Intent?) {
-        if (resultCode != android.app.Activity.RESULT_OK || data == null) { event("Captura de pantalla no autorizada"); return }
+        if (resultCode != android.app.Activity.RESULT_OK || data == null) { event("截屏未授权"); return }
         ProjectionService.start(getApplication(), resultCode, data)
-        event("Captura de pantalla autorizada para esta sesión; se usará tras PLAY del receptor")
+        event("已授权本次会话的截屏；将在车机发送 PLAY 后使用")
     }
     fun event(message: String) {
         // Events are already anonymized for export; mirroring them to the local log lets ADB follow a test.
@@ -191,82 +191,82 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     val codeReadiness = mutableCodeReadiness.asStateFlow()
     private val runId = java.util.UUID.randomUUID().toString().take(8)
     private var droppedEvents = 0
-    private val mutableConnectionNotice = MutableStateFlow("Comprueba los requisitos antes de introducir un c\u00f3digo")
+    private val mutableConnectionNotice = MutableStateFlow("在输入代码之前，请检查要求")
     val connectionNotice = mutableConnectionNotice.asStateFlow()
     private class Prepared(val peerId: String, val local: LocalP2p)
     private var prepared: Prepared? = null
     private var attemptNumber = 0
     private val pendingAutoPin = PendingAuthCode()
-    private val autoAuthExpiry = Runnable { clearAutoAuth("AUTH automático caducó antes de conectar") }
+    private val autoAuthExpiry = Runnable { clearAutoAuth("自动身份验证在连接前已过期") }
     private fun clearAutoAuth(reason: String? = null) {
         prepareHandler.removeCallbacks(autoAuthExpiry)
         if (!pendingAutoPin.clear()) return
         if (reason != null) event(reason)
     }
     private val prepareHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val backgroundExpiry = Runnable { stopAll("Tiempo máximo del enlace en segundo plano agotado (50 s)") }
-    private val prepareExpiry = Runnable { cancelPrepared("La preparaci\u00f3n para introducir el c\u00f3digo caduc\u00f3") }
+    private val backgroundExpiry = Runnable { stopAll("后台连接最长等待时间已过（50 秒）") }
+    private val prepareExpiry = Runnable { cancelPrepared("输入验证码的准备已过期") }
     private fun operationBusy() = bootstrap.state.value.busy || network.state.value.busy || usb.state.value.busy ||
         network.authProbe.value.busy || network.authExchange.value.busy ||
         gatt.state.value.stage in setOf(GattStage.CONNECTING, GattStage.LINK_CONNECTED, GattStage.DISCOVERING_SERVICES)
     fun captureExport(): Boolean {
-        if (operationBusy()) { event("Exportaci\u00f3n aplazada: espera el resultado o pulsa Detener"); return false }
-        event("Exportaci\u00f3n solicitada: snapshot previo al selector Android")
+        if (operationBusy()) { event("导出已暂停：请等待结果或点击“停止”"); return false }
+        event("请求的导出：Android 选择器之前的快照")
         exportCapture.capture { export() }
         return true
     }
     fun consumeExport() = exportCapture.consume()
     fun scan(iccoaOnly: Boolean = true) {
-        clearAutoAuth("AUTH automático cancelado por nueva búsqueda"); cancelPrepared(); gatt.cancel(); bootstrap.cancel("Nueva b\u00fasqueda"); network.stop("Nueva b\u00fasqueda")
+        clearAutoAuth("由于新搜索，自动预授权已取消"); cancelPrepared(); gatt.cancel(); bootstrap.cancel("新搜索"); network.stop("新搜索")
         discovery.stop()
-        session.startDiscovery(); event("Modo: ${if (iccoaOnly) "ICCOA FCFB" else "general Classic/BLE"}"); event("Descubrimiento Bluetooth solicitado por el usuario")
+        session.startDiscovery(); event("模式：${if (iccoaOnly) "ICCOA FCFB" else "general Classic/BLE"}"); event("用户请求的蓝牙发现")
         discovery.start(iccoaOnly) { error ->
             if (error != null) { session.transportError(); event(error) }
             else { session.discoveryFinished(); event("Candidatos UUID: ${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}"); event("Descubrimiento finalizado: ${discovery.devices.value.size} observaciones") }
         }
     }
-    fun stop() { stopAll("Detenido por el usuario") }
+    fun stop() { stopAll("用户已停止") }
     private fun stopAll(reason: String) {
         prepareHandler.removeCallbacks(backgroundExpiry)
-        clearAutoAuth("AUTH automático cancelado: $reason")
+        clearAutoAuth("自动身份验证已取消：$reason")
         cancelPrepared(reason); discovery.stop(); gatt.cancel(); bootstrap.cancel(reason); network.stop(reason)
         projection.stop(reason)
         usb.stop(); session.disconnect(); event(reason)
     }
     fun inspect(peerId: String) {
         val peer = discovery.observedBleDevice(peerId)
-        if (peer == null) { event("Dispositivo no disponible; realiza una nueva búsqueda"); return }
+        if (peer == null) { event("设备不可用；请重新搜索"); return }
         discovery.stop()
-        event("Conexión GATT solicitada al ID temporal $peerId")
+        event("已向临时 ID $peerId 请求 GATT 连接")
         gatt.inspect(peerId, peer) { result ->
             if (result.stage == GattStage.INSPECTED) {
-                event("GATT comprobado y cerrado: servicios=${result.serviceCount}; UnionShare=${result.unionSharePresent}; sin sesión ICCOA")
-            } else event("Inspección GATT: ${result.stage}; ${result.error ?: "sin detalle"}")
+                event("GATT 已检查并关闭：服务=${result.serviceCount}；UnionShare=${result.unionSharePresent}；无 ICCOA 会话")
+            } else event("GATT 检查：${result.stage}；${result.error ?: "sin detalle"}")
         }
     }
     fun prepareConnection(peerId: String, readOnly: Boolean = false) {
-        if (discovery.observedBleDevice(peerId) == null) { event("Receptor no disponible; busca de nuevo"); return }
+        if (discovery.observedBleDevice(peerId) == null) { event("接收端不可用；请重新搜索"); return }
         cancelPrepared(); discovery.stop(); gatt.cancel(); bootstrap.reset()
-        attemptNumber++; event("Intento local #$attemptNumber; modo=${if (readOnly) "READ_ONLY_NO_PIN" else "NORMAL_CLIENT_INFO"}")
-        event(if (readOnly) "Consulta de lectura solicitada: no usa PIN" else "Comprobaci\u00f3n local antes de solicitar PIN")
-        mutableConnectionNotice.value = "Comprobando Wi-Fi Direct local..."
+        attemptNumber++; event("本地尝试 #$attemptNumber；模式=${if (readOnly) "READ_ONLY_NO_PIN" else "NORMAL_CLIENT_INFO"}")
+        event(if (readOnly) "已请求阅读查询：不使用 PIN 码" else "在请求 PIN 码之前进行本地验证")
+        mutableConnectionNotice.value = "正在检查本地 Wi-Fi Direct……"
         if (!readOnly) {
             mutableCodeReadiness.value = CodeReadiness.PREPARING
             mutablePinRequest.value = peerId
         }
         network.prepare { local ->
             if (readOnly) {
-                mutableConnectionNotice.value = "Consulta de diagn\u00f3stico sin PIN ni ClientInfo; no es autenticaci\u00f3n"
+                mutableConnectionNotice.value = "无 PIN 码或 ClientInfo 的诊断查询；非身份验证"
                 val peer = discovery.observedBleDevice(peerId)
                 if (peer == null) { network.stop(); return@prepare }
                 bootstrap.readAvailableServerInfo(peer) { info ->
-                    event("ServerInfo obtenido por READ; red=${info.mode}; puerto=${info.portStatus}; rango=${info.portRange}; sin sesión ICCOA")
+                    event("ServerInfo 由 READ 获取；网络=${info.mode}；端口=${info.portStatus}；范围=${info.portRange}；无 ICCOA 会话")
                     network.connect(info)
                 }
             } else if (local.platformAddress.disclosure == AddressDisclosure.UNAVAILABLE) {
-                val message = "Android no devolvi\u00f3 un dato P2P local utilizable. No se fabricar\u00e1 uno ni se enviar\u00e1 la clave sin ese dato."
+                val message = "Android 未返回可用的本地 P2P 数据。如果没有该数据，将不会生成密钥，也不会发送密钥。"
                 mutableCodeReadiness.value = CodeReadiness.BLOCKED
-                mutableConnectionNotice.value = message; event(message); network.stop("Requisito local no disponible")
+                mutableConnectionNotice.value = message; event(message); network.stop("本地条件不可用")
             } else {
                 prepared = Prepared(peerId, local)
                 val anonymous = local.platformAddress.disclosure == AddressDisclosure.ANDROID_ANONYMIZED
@@ -274,13 +274,13 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                 mutablePinRequest.value = peerId
                 mutableConnectionNotice.value = if (anonymous)
                     ANONYMIZED_EXPERIMENT_DETAIL
-                    else "Requisitos locales disponibles. Introduce el c\u00f3digo de tu receptor"
-                event("Metadatos locales: ${local.platformAddress.disclosure}; valor omitido")
+                    else "本地条件已就绪。请输入车机接收端上的代码"
+                event("本地元数据：${local.platformAddress.disclosure}；值被省略")
                 prepareHandler.postDelayed(prepareExpiry, 60000)
             }
         }
     }
-    fun cancelPrepared(reason: String = "Entrada de c\u00f3digo cancelada") {
+    fun cancelPrepared(reason: String = "已取消输入验证码") {
         prepareHandler.removeCallbacks(prepareExpiry)
         val existed = prepared != null
         val hadDialog = mutablePinRequest.value != null
@@ -294,15 +294,15 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         // Without capture the car receives no video and closes the session after about 10 s, showing an error.
         if (automaticAuth && !ProjectionService.captureReady && !projection.quality.carMode.value) {
             cancelPrepared(if (displayProbe != null || VirtualProbeService.running.value)
-                "Conexión no iniciada: hay una prueba local en curso. Detenla, pulsa 'Preparar captura de pantalla y audio' y vuelve a conectar"
-                else "Conexión no iniciada: pulsa 'Preparar captura de pantalla y audio' antes de cada conexión. No se envió nada al coche")
+                "连接未启动：正在进行本地测试。请停止该测试，点击“准备屏幕和音频录制”，然后重新连接。"
+                else "连接未启动：每次连接前，请点击“准备屏幕截图和录音”。未向车辆发送任何内容")
             return
         }
         val disclosure = request.local.platformAddress.disclosure
         val permitted = disclosure == AddressDisclosure.AVAILABLE && mutableCodeReadiness.value == CodeReadiness.READY ||
             disclosure == AddressDisclosure.ANDROID_ANONYMIZED && mutableCodeReadiness.value == CodeReadiness.ANONYMIZED_EXPERIMENT && consentToAnonymized
         if (!permitted || network.state.value.stage != NetworkStage.READY) {
-            cancelPrepared("La preparaci\u00f3n de red ya no est\u00e1 disponible; c\u00f3digo descartado")
+            cancelPrepared("网络准备已不再可用；代码已弃用")
             return
         }
         prepareHandler.removeCallbacks(prepareExpiry)
@@ -315,23 +315,23 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                 preferences.edit().putString("id", it).apply()
             }
             val hello = ClientInfo(id, Build.MODEL, pin, request.local.platformAddress, request.local.supports5Ghz, consentToAnonymized)
-            mutableConnectionNotice.value = "Intentando ClientInfo normal; espera confirmaci\u00f3n de escritura"
-            event("Identidad local=$disclosure; consentimiento experimental=$consentToAnonymized; sin valor de direcci\u00f3n")
-            event("PIN entregado al intercambio normal; valor omitido, env\u00edo todav\u00eda sin confirmar")
+            mutableConnectionNotice.value = "正在尝试常规 ClientInfo；等待写入确认"
+            event("本地身份=$disclosure；实验性同意=$consentToAnonymized；无地址值")
+            event("PIN 已提交到正常交换流程；值已省略，发送仍未确认")
             if (automaticAuth) {
                 clearAutoAuth()
                 pendingAutoPin.set(pin.toByteArray(Charsets.US_ASCII))
                 prepareHandler.postDelayed(autoAuthExpiry, 60000)
-                event("AUTH automático autorizado para este intento; esperando red P2P; código omitido")
+                event("已授权本次尝试的自动身份验证；正在等待 P2P 网络；代码已省略")
             }
             bootstrap.start(peer, hello) { info ->
-                mutableConnectionNotice.value = "Respuesta BLE recibida; red ${info.mode}; puerto=${info.portStatus}; autenticación pendiente"
-                event("ServerInfo recibido tras ClientInfo; solicitando red ${info.mode}; puerto=${info.portStatus}; rango=${info.portRange}")
+                mutableConnectionNotice.value = "已收到 BLE 响应；网络 ${info.mode}；端口=${info.portStatus}；身份验证待处理"
+                event("在收到客户端信息后收到服务器信息；正在请求网络${info.mode}；端口=${info.portStatus}；范围=${info.portRange}")
                 network.connect(info)
             }
         } catch (_: IllegalArgumentException) {
-            clearAutoAuth("AUTH automático cancelado por datos inválidos")
-            network.stop(); mutableConnectionNotice.value = "ClientInfo no v\u00e1lido; no se enviaron datos"
+            clearAutoAuth("由于数据无效，自动身份验证已取消")
+            network.stop(); mutableConnectionNotice.value = "ClientInfo 无效；未发送数据"
             event(mutableConnectionNotice.value)
         }
     }
@@ -339,86 +339,86 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     fun background() {
         if (projection.active) {
             discovery.stop(); gatt.cancel(); usb.stop()
-            event("Sesión de proyección activa; se conserva en segundo plano hasta Detener")
+            event("正在进行投影会话；在后台保留，直至停止")
         } else if (preserveBackgroundHandoff(bootstrap.state.value.busy, network.systemWifiHandoff)) {
             discovery.stop(); gatt.cancel(); usb.stop()
-            event("Enlace BLE o red en curso; se conserva hasta 50 s en segundo plano, sin sesión ICCOA")
+            event("BLE 连接或网络正在进行中；在后台保留长达 50 秒，无 ICCOA 会话")
             prepareHandler.removeCallbacks(backgroundExpiry)
             prepareHandler.postDelayed(backgroundExpiry, 50000)
-        } else stopAll("Activity en segundo plano (puede incluir selector de archivos o cambio de app)")
+        } else stopAll("后台活动（可能包括文件选择器或应用程序切换）")
     }
-    fun denied() { session.permissionDenied(); event("Permisos de descubrimiento denegados") }
+    fun denied() { session.permissionDenied(); event("发现权限被拒绝") }
     fun sendExperimentalAuth(pin: String) = sendExperimentalAuthBytes(pin.toByteArray(Charsets.US_ASCII))
     private fun sendExperimentalAuthBytes(pin: ByteArray) {
         val preferences = getApplication<Application>().getSharedPreferences("own-client", 0)
         val id = preferences.getString("id", null)
-        if (id == null) { pin.fill(0); event("No hay identidad local del intento; solicitud AUTH no iniciada"); return }
+        if (id == null) { pin.fill(0); event("尝试没有本地身份；AUTH 请求未发起"); return }
         network.startAuthExchange(pin, id.toByteArray(Charsets.US_ASCII), Build.MODEL)
     }
     fun export(): String = buildString {
         appendLine("AionLink Open 0.41.0-research")
-        appendLine("Snapshot UTC: ${java.time.Instant.now()}; capturado antes del selector de archivos")
+        appendLine("UTC 快照：${java.time.Instant.now()}；在文件选择器之前捕获")
         appendLine("Android API ${Build.VERSION.SDK_INT}")
-        appendLine("Estado: ${session.state.value}")
-        appendLine("Permisos: ${discovery.hasPermissions()}")
-        appendLine("Búsqueda activa: ${discovery.isScanning.value}")
-        appendLine("ICCOA: sin sesión verificada")
-        appendLine("Observaciones actuales: ${discovery.devices.value.size} (no equivale a dispositivos únicos)")
-        appendLine("Proceso local: $runId; eventos=${mutableEvents.value.size}; eventos anteriores omitidos=$droppedEvents")
-        appendLine("Formulario: ${mutableCodeReadiness.value}; solicitud visible=${mutablePinRequest.value != null}; valor de clave omitido")
-        appendLine("Intento local: $attemptNumber")
+        appendLine("状态：${session.state.value}")
+        appendLine("权限：${discovery.hasPermissions()}")
+        appendLine("主动搜索：${discovery.isScanning.value}")
+        appendLine("ICCOA：未验证会话")
+        appendLine("当前观察值：${discovery.devices.value.size}（不等于唯一设备数）")
+        appendLine("本地进程：$runId；事件=${mutableEvents.value.size}；已省略的先前事件=$droppedEvents")
+        appendLine("表单：${mutableCodeReadiness.value}；可见请求=${mutablePinRequest.value != null}；省略的键值")
+        appendLine("本地尝试：$attemptNumber")
         appendLine("Candidatos UUID: ${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}")
         discovery.devices.value.forEach { peer ->
-            appendLine("ID temporal=${peer.id}; transporte=${peer.transport}; RSSI=${peer.rssi}; conectable=${peer.connectable}; servicios anunciados=${peer.observedServiceCount}")
-            appendLine("Indicios UUID estáticos=${peer.recognizedServices.sorted().joinToString().ifEmpty { "ninguno" }}; compatibilidad=DESCONOCIDA")
+            appendLine("临时 ID=${peer.id}；传输=${peer.transport}；RSSI=${peer.rssi}；可连接=${peer.connectable}；已通告服务=${peer.observedServiceCount}")
+            appendLine("静态 UUID 指示=${peer.recognizedServices.sorted().joinToString().ifEmpty { "ninguno" } }；兼容性=未知")
         }
-        appendLine("No se incluyen nombres, MAC, PIN ni datos crudos de anuncios.")
+        appendLine("不包括姓名、MAC 地址、PIN 码或原始广告数据。")
         val inspection = gatt.state.value
-        appendLine("Última inspección GATT: ${inspection.stage}; ID temporal=${inspection.peerId}; servicios=${inspection.serviceCount}; UnionShare=${inspection.unionSharePresent}; código=${inspection.statusCode}")
+        appendLine("最近一次 GATT 检查：${inspection.stage}；临时 ID=${inspection.peerId}；服务=${inspection.serviceCount}；UnionShare=${inspection.unionSharePresent}；代码=${inspection.statusCode}")
         inspection.knownCharacteristics.forEach {
-            appendLine("Característica conocida=${it.uuid}; propiedades=${it.properties}; sin lectura de valor")
+            appendLine("已知特征=${it.uuid}；属性=${it.properties}；未读取数值")
         }
-        appendLine("Resultado GATT no equivale a sesión ICCOA; enlace de inspección se cierra al terminar.")
+        appendLine("GATT 结果不等于 ICCOA 会话；检查链接在结束时关闭。")
         val negotiation = bootstrap.state.value
         appendLine("Intercambio BLE: ${negotiation.stage}; MTU=${negotiation.mtu}; enviados=${negotiation.bytesSent}; recibidos=${negotiation.bytesReceived}")
-        appendLine("Intercambio modo=${negotiation.mode}; escritura confirmada=${negotiation.writeConfirmed}")
+        appendLine("交换模式=${negotiation.mode}；确认写入=${negotiation.writeConfirmed}")
         appendLine("Intercambio detalle=${negotiation.message}")
         appendLine("Preparaci\u00f3n: ${mutableConnectionNotice.value}")
-        appendLine("Red: ${network.state.value.stage}; modo=${network.state.value.mode}; ${network.state.value.message}")
-        appendLine("Prueba TCP AUTH: ${network.authProbe.value.stage}; resultado=${network.authProbe.value.detail}; duración ms=${network.authProbe.value.elapsedMs}; sin payload")
-        appendLine("Pruebas TCP AUTH en este proceso: ${network.authProbeCount}; último resultado conservado=${network.lastAuthProbe?.detail ?: "ninguno"}; duración ms=${network.lastAuthProbe?.elapsedMs}")
-        appendLine("AUTH automático pendiente: ${pendingAutoPin.pending}; sólo este intento; código omitido")
-        appendLine("Solicitud AUTH experimental: ${network.authExchange.value.stage}; ${network.authExchange.value.detail}; sesión no confirmada")
-        appendLine("PIN, MAC, SSID, PSK y contenido ServerInfo omitidos. Red conectada no implica autenticaci\u00f3n ICCOA.")
+        appendLine("网络：${network.state.value.stage}；模式=${network.state.value.mode}；${network.state.value.message}")
+        appendLine("TCP AUTH 测试：${network.authProbe.value.stage}；结果 = ${network.authProbe.value.detail}；持续时间（毫秒）= ${network.authProbe.value.elapsedMs}；无负载")
+        appendLine("此过程中的 TCP AUTH 测试：${network.authProbeCount}；最后保留的结果=${network.lastAuthProbe?.detail ?: "ninguno"}；持续时间（毫秒）=${network.lastAuthProbe?.elapsedMs}")
+        appendLine("自动身份验证待处理：${pendingAutoPin.pending}；仅此一次尝试；代码已省略")
+        appendLine("实验性 AUTH 请求：${network.authExchange.value.stage}；${network.authExchange.value.detail}；会话未确认")
+        appendLine("PIN、MAC、SSID、PSK 和 ServerInfo 内容已省略。已连接的网络不涉及 ICCOA 身份验证。")
         val control = projection.control.value
-        appendLine("Canal CONTROL: ${control.stage}; recibidos=${control.received}; heartbeats recibidos=${control.heartbeatsReceived}; enviados=${control.heartbeatsSent}; ACK=${control.acksSent}; fallos descifrado=${control.decryptFailures}; categoría*1000+método=${control.lastMethods}")
-        appendLine("Configuración del coche: ${control.carConfig}")
+        appendLine("控制通道：${control.stage}；已接收=${control.received}；已接收心跳信号=${control.heartbeatsReceived}；已发送=${control.heartbeatsSent}；ACK=${control.acksSent}；解密失败=${control.decryptFailures}；类别*1000+方法=${control.lastMethods}")
+        appendLine("车辆配置：${control.carConfig}")
         val rtsp = projection.rtsp.value
         appendLine("RTSP WFD: ${rtsp.stage}; ${rtsp.detail}")
-        appendLine("Receptor wfd_video_formats=${rtsp.sinkVideoFormats}")
-        appendLine("Receptor wfd_client_rtp_ports=${rtsp.sinkRtpPorts}")
-        appendLine("Receptor otros parámetros M3=${rtsp.sinkOther}")
-        appendLine("Receptor wfd_audio_codecs=${rtsp.sinkAudioCodecs}; wfd_car_display_mode=${rtsp.carDisplayMode}")
-        appendLine("Receptor wfd_uibc_capability=${rtsp.sinkUibc}")
+        appendLine("接收器 wfd_video_formats=${rtsp.sinkVideoFormats}")
+        appendLine("接收器 wfd_client_rtp_ports=${rtsp.sinkRtpPorts}")
+        appendLine("接收器其他参数 M3=${rtsp.sinkOther}")
+        appendLine("接收器 wfd_audio_codecs=${rtsp.sinkAudioCodecs}；wfd_car_display_mode=${rtsp.carDisplayMode}")
+        appendLine("接收器 wfd_uibc_capability=${rtsp.sinkUibc}")
         appendLine(projection.auxiliary.value)
         val video = projection.stream.value
-        appendLine("Modo de proyección: ${if (projection.quality.carMode.value) "MODO COCHE (panel propio, pantalla apagada)" else "ESPEJO"}; " +
-            "acceso a música/navegación=${CarInfoListener.granted(getApplication())}; receptor Android Auto=${OpenHeadunit.label(getApplication())}")
-        appendLine("Calidad de imagen elegida: ${if (projection.quality.high.value) "ALTA (resolución de la pantalla del coche)" else "COMPATIBLE (1280x720)"}")
-        appendLine("Vídeo: ${video.stage}; ${video.detail}; unidades=${video.accessUnits}; datagramas RTP=${video.datagrams}; captura preparada=${ProjectionService.projection != null}; cuadros/s=${video.fps}; escrituras lentas=${video.slowWrites}")
+        appendLine("投影模式：${if (projection.quality.carMode.value) "MODO COCHE (panel propio, pantalla apagada)" else "ESPEJO"}；" +
+            "音乐/导航访问=${CarInfoListener.granted(getApplication())}；Android Auto 接收器=${OpenHeadunit.label(getApplication())}")
+        appendLine("所选图像质量：${if (projection.quality.high.value) "ALTA (resolución de la pantalla del coche)" else "COMPATIBLE (1280x720)"}")
+        appendLine("视频：${video.stage}；${video.detail}；单元=${video.accessUnits}；RTP 数据报=${video.datagrams}；准备就绪的捕获=${ProjectionService.projection != null}；帧/秒=${video.fps}；慢速写入=${video.slowWrites}")
         val captured = ProjectionService.observation.value
-        appendLine("Captura Android: etapa=${captured.stage}; tamaño=${captured.width ?: "desconocido"}x${captured.height ?: "desconocido"}; visible=${captured.visible ?: "desconocido"}; no identifica aplicación")
-        appendLine("Lanzador: activado=${savings.launcher.value}; horizontal=${savings.landscape.value}; apps elegidas=${CarLauncherActivity.chosenCount(getApplication())}")
-        appendLine("Ahorro: brillo mínimo=${savings.enabled.value}; permiso ajustes=${savings.canWrite}; batería: ${savings.summary()}")
-        appendLine("Audio: ${video.audio}; tramas AAC=${video.audioFrames}")
+        appendLine("Android 截图：阶段=${captured.stage}；尺寸=${captured.width ?: "desconocido"}x${captured.height ?: "desconocido"}；可见=${captured.visible ?: "desconocido"}；未识别应用程序")
+        appendLine("启动器：已激活=${savings.launcher.value}；水平=${savings.landscape.value}；已选应用=${CarLauncherActivity.chosenCount(getApplication())}")
+        appendLine("省电：最低亮度=${savings.enabled.value}；设置权限=${savings.canWrite}；电池：${savings.summary()}")
+        appendLine("音频：${video.audio}；AAC 帧数 = ${video.audioFrames}")
         val touch = projection.touch.value
-        appendLine("Táctil UIBC: ${touch.stage}; eventos=${touch.events}; aplicados=${touch.injected}; fuera de imagen=${touch.outside}; accesibilidad activa=${TouchInjectionService.instance != null}; sin coordenadas")
+        appendLine("UIBC 触摸：${touch.stage}；事件=${touch.events}；已应用=${touch.injected}；画面外=${touch.outside}；辅助功能已激活=${TouchInjectionService.instance != null}；无坐标")
         val cable = usb.state.value
-        appendLine("USB: etapa=${cable.stage}; accesorios=${cable.accessories.size}; dispositivos en modo host=${cable.hostDevices}; alimentación reportada USB=${cable.usbPower}")
-        cable.accessories.forEach { appendLine("Accesorio temporal=${it.id}; identificador ICCOA observado=${it.observedIccoa}; permiso=${it.permission}") }
-        appendLine("USB recibidos=${cable.bytesRead}; frames=${cable.frames}; solicitudes experimentales enviadas=${cable.requestsSent}; puertos conocidos=${cable.knownPorts.sorted()}")
-        appendLine("USB detalle=${cable.message ?: "sin incidencias registradas"}")
-        appendLine("No se incluye serial USB ni payload. USB abierto no implica sesión ICCOA.")
+        appendLine("USB：阶段=${cable.stage}；配件=${cable.accessories.size}；主机模式下的设备=${cable.hostDevices}；USB 报告的电源=${cable.usbPower}")
+        cable.accessories.forEach { appendLine("临时附件=${it.id}；观察到的 ICCOA 标识符=${it.observedIccoa}；许可=${it.permission}") }
+        appendLine("已接收的 USB =${cable.bytesRead}；帧数=${cable.frames}；已发送的实验请求=${cable.requestsSent}；已知端口=${cable.knownPorts.sorted()}")
+        appendLine("USB 详情=${cable.message ?: "sin incidencias registradas"}")
+        appendLine("不包括 USB 串行接口或有效载荷。USB 接口打开并不意味着 ICCOA 会话。")
         appendLine(virtualProbeJournal.snapshot())
         append(events.value.joinToString("\n"))
     }
@@ -427,24 +427,24 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { bootstrap.state.collect {
             event("Intercambio BLE: ${it.stage}; ${it.message}")
             if (it.stage in setOf(org.aionlink.bluetooth.BootstrapStage.ERROR, org.aionlink.bluetooth.BootstrapStage.CANCELLED) && bootstrap.state.value == it) {
-                clearAutoAuth("AUTH automático cancelado por fin de intercambio BLE")
+                clearAutoAuth("由于 BLE 交换结束，自动身份验证已取消")
                 if (network.state.value.stage == NetworkStage.READY) network.stop()
             }
         } }
         viewModelScope.launch { network.state.collect {
-            event("Red: ${it.stage}; ${it.message}")
+            event("网络：${it.stage}；${it.message}")
             // The car's network vanished during a session (typically: the owner left the car). Close everything so a
             // later connection does not meet a half-open session.
-            if (it.stage == NetworkStage.ERROR && projection.active) stopAll("La red del coche se perdió; sesión cerrada")
+            if (it.stage == NetworkStage.ERROR && projection.active) stopAll("车机网络已丢失；会话已关闭")
             if (network.state.value == it && pendingAutoPin.pending) {
                 if (it.stage == NetworkStage.CONNECTED && it.mode == org.aionlink.iccoa.NetworkMode.P2P) {
                     val pin = pendingAutoPin.take() ?: return@collect
                     prepareHandler.removeCallbacks(autoAuthExpiry)
-                    event("Red P2P lista; iniciando AUTH automático autorizado para el intento #$attemptNumber")
+                    event("P2P 网络已就绪；正在启动第 #$attemptNumber 次尝试的授权自动身份验证")
                     sendExperimentalAuthBytes(pin)
                 } else if (it.stage in setOf(NetworkStage.ERROR, NetworkStage.CANCELLED) ||
                     (it.stage == NetworkStage.CONNECTED && it.mode != org.aionlink.iccoa.NetworkMode.P2P)) {
-                    clearAutoAuth("AUTH automático cancelado: red P2P no disponible")
+                    clearAutoAuth("自动身份验证已取消：P2P 网络不可用")
                 }
             }
             if (it.stage == NetworkStage.ERROR && mutablePinRequest.value != null) {
@@ -455,10 +455,10 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         } }
         network.onSessionAuthenticated = { local, key -> projection.onAuthenticated(local, key) }
         viewModelScope.launch { network.authProbe.collect {
-            event("Prueba TCP AUTH: ${it.stage}; ${it.detail}; duración ms=${it.elapsedMs}; sin payload ni sesión ICCOA")
+            event("TCP AUTH 测试：${it.stage}；${it.detail}；持续时间（毫秒）=${it.elapsedMs}；无有效载荷或 ICCOA 会话")
         } }
         viewModelScope.launch { network.authExchange.collect {
-            event("Solicitud AUTH experimental: ${it.stage}; ${it.detail}; sesión no confirmada")
+            event("实验性 AUTH 请求：${it.stage}；${it.detail}；会话未确认")
         } }
         viewModelScope.launch { discovery.devices.collect { devices ->
         if (devices.isNotEmpty() && session.state.value in setOf(ConnectionState.DISCOVERING, ConnectionState.DEVICE_FOUND)) session.deviceFound()
@@ -510,7 +510,7 @@ class MainActivity : ComponentActivity() {
     }
     val captureContext = androidx.compose.ui.platform.LocalContext.current
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        model.event(if (granted) "Permiso de audio concedido para captura de reproducción" else "Permiso de audio denegado; se proyectará sin sonido")
+        model.event(if (granted) "已授予录制播放的音频权限" else "音频权限被拒绝；将以无声模式播放。")
         val manager = captureContext.getSystemService(android.media.projection.MediaProjectionManager::class.java)
         capture.launch(manager.createScreenCaptureIntent())
     }
@@ -532,7 +532,7 @@ class MainActivity : ComponentActivity() {
     val networkPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val request = authorizedConnect; authorizedConnect = null
         if (request != null && model.network.hasPermissions()) model.prepareConnection(request.first, request.second)
-        else model.event("Permisos Wi-Fi no concedidos; intercambio no iniciado")
+        else model.event("未授予 Wi-Fi 权限；未开始共享")
     }
     var pendingUsb by remember { mutableStateOf<Pair<String,Boolean>?>(null) }
     var requestedIccoaOnly by remember { mutableStateOf(true) }
@@ -543,21 +543,21 @@ class MainActivity : ComponentActivity() {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val frozen = model.consumeExport()
         if (uri != null && frozen == null) {
-            model.event("La captura se perdi\u00f3 al recrear el proceso; vuelve a exportar. Archivo no abierto")
+            model.event("进程重建时截屏数据已丢失；请重新导出，文件未打开")
         } else if (uri != null && frozen != null) try {
-            val stream = context.contentResolver.openOutputStream(uri) ?: error("No output stream")
+            val stream = context.contentResolver.openOutputStream(uri) ?: error("无输出流")
             stream.bufferedWriter().use { writer -> writer.write(frozen) }
-            model.event("Diagn\u00f3stico previo al selector exportado sin nombres ni direcciones Bluetooth")
-        } catch (_: Exception) { model.event("No se pudo exportar el diagn\u00f3stico") }
+            model.event("已导出不含名称或蓝牙地址的选择器预诊断")
+        } catch (_: Exception) { model.event("无法导出诊断结果") }
 
     }
     pendingPeer?.let { peerId ->
         AlertDialog(
             onDismissRequest = { pendingPeer = null },
-            title = { Text("Comprobar el enlace con tu vehículo") },
-            text = { Text("Selecciona únicamente tu vehículo, estacionado. Se abrirá una conexión BLE para descubrir servicios y se cerrará al terminar. No se envía PIN ni autenticación y todavía no hay proyección.") },
-            confirmButton = { TextButton(onClick = { pendingPeer = null; model.inspect(peerId) }) { Text("Conectar a mi vehículo") } },
-            dismissButton = { TextButton(onClick = { pendingPeer = null }) { Text("Cancelar") } }
+            title = { Text("检查与您车辆的连接") },
+            text = { Text("仅选择您停放的车辆。将打开一个 BLE 连接以发现服务，并在完成后关闭。不会发送 PIN 码或进行身份验证，且仍未进行投影。") },
+            confirmButton = { TextButton(onClick = { pendingPeer = null; model.inspect(peerId) }) { Text("连接到我的车辆") } },
+            dismissButton = { TextButton(onClick = { pendingPeer = null }) { Text("取消") } }
         )
     }
     if (pendingAuthProbe) AuthProbeDialog(
@@ -576,23 +576,23 @@ class MainActivity : ComponentActivity() {
     }
     pendingRead?.let { peerId ->
         AlertDialog(onDismissRequest = { pendingRead = null },
-            title = { Text("Consulta de diagn\u00f3stico a mi veh\u00edculo") },
-            text = { Text("Confirma que es tu veh\u00edculo estacionado. Se leer\u00e1 ServerInfo durante un m\u00e1ximo de 15 segundos, sin usar PIN ni enviar ClientInfo. La prueba anterior no obtuvo respuesta. Si devuelve par\u00e1metros v\u00e1lidos se intentar\u00e1 formar su red; esto no autentica ICCOA.") },
+            title = { Text("查询我的车辆的诊断信息") },
+            text = { Text("请确认这是您停放的车辆。将读取 ServerInfo 最多 15 秒，不使用 PIN 码，也不发送 ClientInfo。上述测试未获得响应。如果返回有效参数，系统将尝试建立您的网络；这不会对 ICCOA 进行身份验证。") },
             confirmButton = { TextButton(onClick = {
                 pendingRead = null
                 if (model.network.hasPermissions()) model.prepareConnection(peerId, true)
                 else { authorizedConnect = peerId to true; networkPermission.launch(model.network.requiredPermissions()) }
-            }) { Text("Consultar mi receptor") } },
-            dismissButton = { TextButton(onClick = { pendingRead = null }) { Text("Cancelar") } })
+            }) { Text("查询我的接收端") } },
+            dismissButton = { TextButton(onClick = { pendingRead = null }) { Text("取消") } })
     }
     pendingUsb?.let { (id,bootstrap) ->
         AlertDialog(onDismissRequest = { pendingUsb = null },
-            title = { Text(if (bootstrap) "Inicio USB experimental" else "Abrir accesorio USB") },
+            title = { Text(if (bootstrap) "Inicio USB experimental" else "打开 USB 配件") },
             text = { Text(if (bootstrap)
-                "Confirma que el accesorio es tu vehículo estacionado. Se enviarán dos solicitudes de canal observadas en Samsung, para RTSP y UIBC, y se leerán respuestas durante 15 segundos. Aún no hay autenticación ni proyección. No ha sido validado con el AION."
-                else "Confirma que es tu vehículo estacionado. Android pedirá autorización si hace falta. Se abrirá el canal AOA y se observarán datos durante 15 segundos, sin enviar mensajes. No se guardará el contenido.") },
-            confirmButton = { TextButton(onClick = { pendingUsb = null; model.usb.request(id,bootstrap) }) { Text("Continuar con mi vehículo") } },
-            dismissButton = { TextButton(onClick = { pendingUsb = null }) { Text("Cancelar") } })
+                "请确认该配件是您停放的车辆。将向三星发送两个通道请求，分别用于 RTSP 和 UIBC，并在 15 秒内读取响应。目前尚无身份验证或投影。尚未通过 AION 验证。"
+                else "请确认这是您停放的车辆。如有必要，Android 将请求授权。AOA 通道将打开，系统将观察数据 15 秒，但不会发送消息。内容不会被保存。") },
+            confirmButton = { TextButton(onClick = { pendingUsb = null; model.usb.request(id,bootstrap) }) { Text("继续使用我的车辆") } },
+            dismissButton = { TextButton(onClick = { pendingUsb = null }) { Text("取消") } })
     }
     // Re-read permissions and services when the owner comes back from Android's settings.
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -607,13 +607,13 @@ class MainActivity : ComponentActivity() {
     val linkPermissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { resumeTick++ }
     val setup = remember(resumeTick, carMode, externalHeadunit) {
         buildList {
-            add(SetupItem("Bluetooth y dispositivos cercanos", "Para encontrar el coche y crear su red Wi-Fi Direct",
-                model.discovery.hasPermissions() && model.network.hasPermissions(), "Permitir") { linkPermissionRequest.launch(linkPermissions) })
-            add(SetupItem("Táctil del coche", "Accesibilidad → AionLink: tocar la pantalla del coche",
-                TouchInjectionService.instance != null, "Activar") {
+            add(SetupItem("蓝牙和附近设备", "查找车辆并创建 Wi-Fi Direct 网络",
+                model.discovery.hasPermissions() && model.network.hasPermissions(), "允许") { linkPermissionRequest.launch(linkPermissions) })
+            add(SetupItem("车机触控", "无障碍 → AionLink：触摸车载屏幕",
+                TouchInjectionService.instance != null, "启用") {
                 context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })
-            if (carMode && externalHeadunit) add(SetupItem("OpenHeadunit Lite", "Recibe Android Auto en el teléfono para llevarlo al coche",
+            if (carMode && externalHeadunit) add(SetupItem("OpenHeadunit Lite", "在手机上接收 Android Auto 并投射到车机",
                 OpenHeadunit.installed(context), null, null))
         }
     }
@@ -622,16 +622,16 @@ class MainActivity : ComponentActivity() {
         state in setOf(ConnectionState.CONNECTING, ConnectionState.PAIRING, ConnectionState.NEGOTIATING,
             ConnectionState.AUTHENTICATING, ConnectionState.SESSION_ESTABLISHED, ConnectionState.PROJECTION_ACTIVE))
     val status = when {
-        streaming -> HomeStatus(if (carMode && externalHeadunit) "Android Auto en el coche" else "Proyectando en el coche",
-            "Puedes apagar la pantalla del teléfono. ${videoStream.accessUnits} cuadros enviados", HomeTone.LIVE)
-        connecting -> HomeStatus("Conectando con el coche", connectionNotice, HomeTone.BUSY)
-        scanning -> HomeStatus("Buscando tu coche", "Abre CarLink en la pantalla del coche, con el coche estacionado", HomeTone.BUSY)
-        probeRunning || headunitPreview -> HomeStatus("Prueba local en curso", "No se envía nada al coche", HomeTone.BUSY)
+        streaming -> HomeStatus(if (carMode && externalHeadunit) "车机上的 Android Auto" else "正在投屏到车机",
+            "您可以关闭手机屏幕。已发送 ${videoStream.accessUnits} 张照片。", HomeTone.LIVE)
+        connecting -> HomeStatus("正在连接车辆", connectionNotice, HomeTone.BUSY)
+        scanning -> HomeStatus("正在搜索你的车", "将车停好，在车载屏幕上打开 CarLink", HomeTone.BUSY)
+        probeRunning || headunitPreview -> HomeStatus("本地测试正在进行中", "未向车辆发送任何信息", HomeTone.BUSY)
         state in setOf(ConnectionState.TIMEOUT, ConnectionState.AUTHENTICATION_FAILED, ConnectionState.TRANSPORT_ERROR,
             ConnectionState.PERMISSION_DENIED, ConnectionState.PROTOCOL_UNSUPPORTED) ->
-            HomeStatus("No se pudo conectar", connectionNotice, HomeTone.PROBLEM)
-        setup.any { !it.done } -> HomeStatus("Falta un paso", "Completa la lista de abajo y vuelve a esta pantalla", HomeTone.IDLE)
-        else -> HomeStatus("Listo para conectar", "Abre CarLink en el coche y pulsa Buscar mi coche", HomeTone.IDLE)
+            HomeStatus("无法连接", connectionNotice, HomeTone.PROBLEM)
+        setup.any { !it.done } -> HomeStatus("还差一步", "请完成下方清单，然后返回本页面", HomeTone.IDLE)
+        else -> HomeStatus("已准备好连接", "在车内打开 CarLink，然后点击“搜索我的车”", HomeTone.IDLE)
     }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     val appName = remember { context.applicationInfo.loadLabel(context.packageManager).toString() }
@@ -644,13 +644,13 @@ class MainActivity : ComponentActivity() {
             if (setup.any { !it.done }) SetupCard(setup)
             if (streaming || connecting) {
                 Button(onClick = model::stop, modifier = Modifier.fillMaxWidth().height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Desconectar") }
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("断开连接") }
             } else {
                 Button(onClick = {
                     requestedIccoaOnly = true
                     if (model.discovery.hasPermissions()) model.scan() else permission.launch(model.discovery.requiredPermissions())
                 }, enabled = !scanning && !gattBusy && !probeRunning && !headunitPreview, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    Text(if (scanning) "Buscando…" else "Buscar mi coche", style = MaterialTheme.typography.titleMedium)
+                    Text(if (scanning) "正在搜索…" else "搜索我的车", style = MaterialTheme.typography.titleMedium)
                 }
                 candidates.forEach { device ->
                     ReceiverRow(device.name, enabled = !gattBusy && device.connectable != false) {
@@ -658,171 +658,171 @@ class MainActivity : ComponentActivity() {
                         else { authorizedConnect = device.id to false; networkPermission.launch(model.network.requiredPermissions()) }
                     }
                 }
-                if (carMode && externalHeadunit) Text("Si Android Auto no aparece: en sus ajustes, menú ⋮ → «Iniciar servidor unidad princ.» " +
-                    "(de nuevo tras actualizar Android Auto o reiniciar el teléfono).",
+                if (carMode && externalHeadunit) Text("如果未显示 Android Auto：请前往设置，菜单 ⋮ → “启动主机服务器”。" +
+                    "（在更新 Android Auto 或重启手机后再次出现）。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { showAdvanced = !showAdvanced }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showAdvanced) "Ocultar opciones avanzadas ▴" else "Opciones avanzadas y diagnóstico ▾")
+                Text(if (showAdvanced) "隐藏高级选项 ▴" else "高级选项和诊断 ▾")
             }
             if (showAdvanced) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Estado interno: $state", style = MaterialTheme.typography.titleSmall)
+            Text("内部状态：$state", style = MaterialTheme.typography.titleSmall)
             Text(connectionNotice, style = MaterialTheme.typography.bodyMedium)
             if (network.stage == NetworkStage.CONNECTED && network.mode == org.aionlink.iccoa.NetworkMode.P2P) {
-                Button(onClick = { pendingAuthExchange = true }, enabled = !authProbe.busy && !authExchange.busy) { Text("Intentar AUTH experimental") }
-                OutlinedButton(onClick = { pendingAuthProbe = true }, enabled = !authProbe.busy && !authExchange.busy) { Text("Solo comprobar puerto (sin autenticación)") }
+                Button(onClick = { pendingAuthExchange = true }, enabled = !authProbe.busy && !authExchange.busy) { Text("尝试实验性身份验证") }
+                OutlinedButton(onClick = { pendingAuthProbe = true }, enabled = !authProbe.busy && !authExchange.busy) { Text("仅检查端口（无需身份验证）") }
             }
-            Text("Proyección", style = MaterialTheme.typography.titleLarge)
+            Text("投屏", style = MaterialTheme.typography.titleLarge)
             OutlinedButton(onClick = { model.projection.quality.setCarMode(!carMode) }, enabled = !probeRunning,
                 modifier = Modifier.fillMaxWidth()) {
-                Text(if (carMode) "Modo: COCHE (panel AionLink, pantalla del teléfono apagada)" else "Modo: ESPEJO (lo que muestra el teléfono)")
+                Text(if (carMode) "模式：车机（AionLink 面板，手机息屏）" else "模式：镜像（显示手机画面）")
             }
             if (carMode) {
-                Text("Modo coche: el coche muestra reloj, música con controles y la indicación de Maps o Waze. Puedes apagar la pantalla del teléfono tras conectar. " +
-                    "El sonido llega por el Bluetooth del coche; si además pulsas «Preparar captura» se intenta enviar por AionLink.")
+                Text("车机模式：车机显示时钟、带控制按钮的音乐以及高德地图或 Waze 的导航提示。连接后可关闭手机屏幕。" +
+                    "声音通过车机蓝牙播放；如果同时点击“准备截屏”，还会尝试通过 AionLink 发送。")
                 OutlinedButton(onClick = {
                     context.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (CarInfoListener.granted(context)) "Música y navegación: acceso concedido" else "Permitir música y navegación (acceso a notificaciones)")
+                    Text(if (CarInfoListener.granted(context)) "音乐与导航：已授权访问" else "允许访问音乐与导航（通知使用权）")
                 }
-            } else Text("Antes de conectar, autoriza la captura de pantalla. Tras AUTH, el teléfono escucha CONTROL y RTSP; el vídeo empieza cuando el coche envíe PLAY.")
+            } else Text("连接前请先授权截屏。AUTH 之后，手机会监听 CONTROL 和 RTSP；车机发送 PLAY 后开始传输视频。")
             Button(onClick = { audioPermission.launch(android.Manifest.permission.RECORD_AUDIO) }, enabled = !probeRunning,
-                modifier = Modifier.fillMaxWidth()) { Text(if (carMode) "Preparar audio por AionLink (opcional)" else "Preparar captura de pantalla y audio") }
+                modifier = Modifier.fillMaxWidth()) { Text(if (carMode) "通过 AionLink 准备音频（可选）" else "准备截屏与音频采集") }
             if (carMode) {
                 OutlinedButton(onClick = { model.projection.quality.setExternalHeadunit(!externalHeadunit) },
                     enabled = videoStream.stage != "STREAMING" && videoStream.stage != "STARTING", modifier = Modifier.fillMaxWidth()) {
-                    Text(if (externalHeadunit) "Fuente próxima conexión: Android Auto (OpenHeadunit Lite en pantalla virtual)" else "Fuente próxima conexión: panel AionLink")
+                    Text(if (externalHeadunit) "下次连接来源：Android Auto（虚拟屏上的 OpenHeadunit Lite）" else "下次连接来源：AionLink 面板")
                 }
                 if (externalHeadunit) {
-                    Text("Experimental: las versiones compatibles y firmadas igual pueden compartir vídeo directamente, sin actividad en pantalla virtual. " +
-                        "Vídeo, pantalla apagada y audio aún no verificados. El táctil en este modo no está implementado.")
+                    Text("实验性：版本兼容且签名一致的版本可以直接共享视频，无需虚拟屏中的 Activity。" +
+                        "视频、息屏和音频尚未验证。此模式下尚未实现触控。")
                     OutlinedButton(onClick = { model.event(model.projection.showHeadunitOnCarDisplay(context)) },
-                        modifier = Modifier.fillMaxWidth()) { Text("Reintentar Android Auto en la pantalla virtual") }
+                        modifier = Modifier.fillMaxWidth()) { Text("在虚拟屏上重新尝试 Android Auto") }
                     OutlinedButton(onClick = { if (headunitPreview) model.stopHeadunitPreview() else model.startHeadunitPreview(context) },
                         enabled = videoStream.stage != "STREAMING" && videoStream.stage != "STARTING", modifier = Modifier.fillMaxWidth()) {
-                        Text(if (headunitPreview) "Detener prueba local de Android Auto" else "Prueba local sin coche: Android Auto en pantalla virtual")
+                        Text(if (headunitPreview) "停止 Android Auto 本地测试" else "不连车机的本地测试：虚拟屏上的 Android Auto")
                     }
                     if (headunitPreview) OutlinedButton(onClick = { model.testHeadunitKey() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Probar tecla del volante: siguiente pista")
+                        Text("测试方向盘按键：下一首")
                     }
                 }
             }
             Text("Android Auto", style = MaterialTheme.typography.titleMedium)
             if (OpenHeadunit.installed(context)) {
-                Text("OpenHeadunit Lite muestra Android Auto en este teléfono; en modo ESPEJO, AionLink lo lleva a la pantalla del coche con táctil y sonido. " +
-                    "Necesita la pantalla encendida (usa brillo mínimo).")
+                Text("OpenHeadunit Lite 在手机上显示 Android Auto；在镜像模式下，AionLink 将其带触控和声音投射到车机屏幕。" +
+                    "需要保持屏幕点亮（会使用最低亮度）。")
                 OutlinedButton(onClick = { model.event(OpenHeadunit.startSelfMode(context)) }, enabled = !carMode,
-                    modifier = Modifier.fillMaxWidth()) { Text("Abrir Android Auto (OpenHeadunit Lite, self mode)") }
-            } else Text("Para ver Android Auto en el coche instala «OpenHeadunit Lite» (compilada desde el fork, misma firma que AionLink) y activa en Android Auto el servidor de unidad principal " +
-                "para desarrolladores. Es una app de terceros; AionLink solo la abre y comparte su pantalla.")
+                    modifier = Modifier.fillMaxWidth()) { Text("打开 Android Auto（OpenHeadunit Lite，self mode）") }
+            } else Text("要在车机上查看 Android Auto，请安装“OpenHeadunit Lite”（从 fork 编译，与 AionLink 使用相同签名），并在 Android Auto 开发者设置中启用“主单元服务器” " +
+                "。它是第三方应用；AionLink 只负责打开它并共享其屏幕。")
             OutlinedButton(onClick = { model.projection.quality.setHigh(!highQuality) }, enabled = !probeRunning,
                 modifier = Modifier.fillMaxWidth()) {
-                Text(if (highQuality) "Calidad de imagen: ALTA (resolución del coche, más nítida)" else "Calidad de imagen: COMPATIBLE (1280x720)")
+                Text(if (highQuality) "画质：高（车机原生分辨率，更清晰）" else "画质：兼容（1280x720）")
             }
             if (Build.VERSION.SDK_INT >= 34) {
-                OutlinedButton(onClick = { showCaptureGuide = true }, enabled = !probeRunning, modifier = Modifier.fillMaxWidth()) { Text("Compartir una aplicación (experimental)") }
+                OutlinedButton(onClick = { showCaptureGuide = true }, enabled = !probeRunning, modifier = Modifier.fillMaxWidth()) { Text("共享单个应用（实验性）") }
             }
-            Text("Captura: ${captureObservation.stage} • visibilidad: ${captureObservation.visible?.toString() ?: "desconocida"}")
+            Text("截图：${captureObservation.stage} • 可见性：${captureObservation.visible?.toString() ?: "未知"}")
             OutlinedButton(onClick = {
                 context.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (TouchInjectionService.instance == null) "Táctil del coche INACTIVO: pulsa y actívalo en accesibilidad" else "Táctil del coche activo (accesibilidad)") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (TouchInjectionService.instance == null) "车机触控未启用：请点击并在无障碍设置中开启" else "车机触控已启用（无障碍）") }
             Button(onClick = { context.startActivity(Intent(context, CarLauncherActivity::class.java)) },
-                modifier = Modifier.fillMaxWidth()) { Text("Abrir lanzador y elegir mis apps") }
+                modifier = Modifier.fillMaxWidth()) { Text("打开启动器并选择我的应用") }
             OutlinedButton(onClick = { model.savings.setLauncher(!carLauncher) },
-                modifier = Modifier.fillMaxWidth()) { Text(if (carLauncher) "Lanzador al abrir AionLink en el coche: activado" else "Lanzador desactivado: solo compartir pantalla") }
+                modifier = Modifier.fillMaxWidth()) { Text(if (carLauncher) "车机上打开 AionLink 时启动启动器：已开启" else "启动器已关闭：仅共享屏幕") }
             OutlinedButton(onClick = {
                 if (forceLandscape || model.savings.canWrite) model.savings.setLandscape(!forceLandscape)
                 else context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (forceLandscape) "Horizontal al proyectar: activado" else "Horizontal al proyectar: desactivado") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (forceLandscape) "投屏时横屏：已开启" else "投屏时横屏：已关闭") }
             OutlinedButton(onClick = {
                 if (minBrightness || model.savings.canWrite) model.savings.setEnabled(!minBrightness)
                 else context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
                     android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (minBrightness) "Brillo mínimo al proyectar: activado" else "Brillo mínimo al proyectar: desactivado") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (minBrightness) "投屏时最低亮度：已开启" else "投屏时最低亮度：已关闭") }
             OutlinedButton(onClick = { if (probeRunning) model.stopDisplayProbe() else model.startDisplayProbe() },
-                modifier = Modifier.fillMaxWidth()) { Text(if (probeRunning) "Detener prueba local" else "Prueba local (sin coche): dibujo propio, hasta 11 min") }
+                modifier = Modifier.fillMaxWidth()) { Text(if (probeRunning) "停止本地测试" else "本地测试（不连车机）：自绘画面，最长 11 分钟") }
             OutlinedButton(onClick = { model.startVirtualDisplayProbe() }, enabled = !probeRunning,
-                modifier = Modifier.fillMaxWidth()) { Text("Prueba local (sin coche): pantalla virtual con pantalla apagada, 12 min") }
-            Text("Pruebas de laboratorio: NO envían nada al coche. Solo miden en el teléfono si el vídeo sigue generándose con la pantalla apagada. Para ver el teléfono en el coche usa «Preparar captura de pantalla y audio» y conecta.")
-            if (probeRunning) Text("Prueba local en curso: la conexión al coche está bloqueada hasta detenerla. Apaga la pantalla con el botón de encendido, espera y después guarda el diagnóstico.")
-            Text("Táctil: ${if (TouchInjectionService.instance != null) "servicio activo" else "servicio no activado"} • UIBC ${touchState.stage} • eventos ${touchState.events} • aplicados ${touchState.injected}")
+                modifier = Modifier.fillMaxWidth()) { Text("本地测试（不连车机）：息屏虚拟屏，12 分钟") }
+            Text("实验室测试：不会向车机发送任何内容。仅在手机上测量息屏时视频是否仍在生成。要在车机上查看手机画面，请使用“准备截屏与音频采集”然后连接。")
+            if (probeRunning) Text("本地测试进行中：停止前无法连接车机。请用电源键关闭屏幕，等待后保存诊断信息。")
+            Text("触控：${if (TouchInjectionService.instance != null) "服务已启用" else "服务未启用"} • UIBC ${touchState.stage} • 事件 ${touchState.events} • 已应用 ${touchState.injected}")
             Text("CONTROL: ${controlChannel.stage} • recibidos ${controlChannel.received} • heartbeats ${controlChannel.heartbeatsReceived}/${controlChannel.heartbeatsSent}")
             Text(auxiliary)
             Text("RTSP: ${rtspSession.stage} ${rtspSession.detail}")
-            Text("Vídeo: ${videoStream.stage} ${videoStream.detail} • ${videoStream.accessUnits} cuadros • ${videoStream.datagrams} RTP")
-            Text("Audio: ${videoStream.audio} • ${videoStream.audioFrames} tramas AAC")
-            Text("Canal AUTH: ${authProbe.stage} • ${authProbe.detail}")
+            Text("视频：${videoStream.stage} ${videoStream.detail} • ${videoStream.accessUnits} 帧 • ${videoStream.datagrams} RTP")
+            Text("音频：${videoStream.audio} • ${videoStream.audioFrames} 个 AAC 帧")
+            Text("AUTH 通道：${authProbe.stage} • ${authProbe.detail}")
             Text("Solicitud AUTH: ${authExchange.stage} • ${authExchange.detail}")
-            Text("Buscar receptor ICCOA", style = MaterialTheme.typography.titleLarge)
-            Button(onClick = { requestedIccoaOnly = true; if (model.discovery.hasPermissions()) model.scan() else permission.launch(model.discovery.requiredPermissions()) }, enabled = !scanning && !gattBusy, modifier = Modifier.fillMaxWidth()) { Text("Buscar ICCOA CarLink") }
-            if (scanning) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Buscando durante 15 segundos...") }
+            Text("搜索 ICCOA 接收端", style = MaterialTheme.typography.titleLarge)
+            Button(onClick = { requestedIccoaOnly = true; if (model.discovery.hasPermissions()) model.scan() else permission.launch(model.discovery.requiredPermissions()) }, enabled = !scanning && !gattBusy, modifier = Modifier.fillMaxWidth()) { Text("搜索 ICCOA CarLink") }
+            if (scanning) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("正在搜索 15 秒...") }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Candidatos ICCOA: ${candidates.size}", style = MaterialTheme.typography.titleLarge)
-                    if (candidates.isEmpty()) Text(if (scanning) "Esperando anuncios del receptor..." else "Sin indicios ICCOA. Abre ICCOA en el coche estacionado y busca de nuevo. Si no aparece, prueba la b\u00fasqueda general.")
+                    if (candidates.isEmpty()) Text(if (scanning) "正在等待接收端广播..." else "没有发现 ICCOA 迹象。请在停稳的车机上打开 ICCOA 后重新搜索。如果仍未出现，请尝试通用搜索。")
                     candidates.forEach { device ->
                         Text(device.name, style = MaterialTheme.typography.titleMedium)
                         Text("${device.transport} | RSSI ${device.rssi ?: "?"} | ID ${device.id}")
-                        Text("UUID compatible observado; identidad del veh\u00edculo sin confirmar.")
+                        Text("观测到兼容的 UUID；车辆身份尚未确认。")
                         Button(onClick = {
                             if (model.network.hasPermissions()) model.prepareConnection(device.id)
                             else { authorizedConnect = device.id to false; networkPermission.launch(model.network.requiredPermissions()) }
-                        }, enabled = !gattBusy && device.connectable != false, modifier = Modifier.fillMaxWidth()) { Text("Preparar conexi\u00f3n normal") }
-                        OutlinedButton(onClick = { pendingPeer = device.id }, enabled = !gattBusy && device.connectable != false, modifier = Modifier.fillMaxWidth()) { Text("Solo comprobar servicios BLE") }
-                        if (device.connectable == false) Text("El anuncio actual no permite conexi\u00f3n BLE.")
-                        TextButton(onClick = { pendingRead = device.id }, enabled = !gattBusy && device.connectable != false) { Text("Lectura experimental sin PIN") }
+                        }, enabled = !gattBusy && device.connectable != false, modifier = Modifier.fillMaxWidth()) { Text("准备普通连接") }
+                        OutlinedButton(onClick = { pendingPeer = device.id }, enabled = !gattBusy && device.connectable != false, modifier = Modifier.fillMaxWidth()) { Text("仅检查 BLE 服务") }
+                        if (device.connectable == false) Text("当前广播不支持 BLE 连接。")
+                        TextButton(onClick = { pendingRead = device.id }, enabled = !gattBusy && device.connectable != false) { Text("无 PIN 的实验性读取") }
                         HorizontalDivider()
                     }
                 }
             }
             Text("Comprobaci\u00f3n BLE: ${inspection.stage}")
-            Text("Intercambio: ${negotiation.stage} | Red: ${network.stage}", style = MaterialTheme.typography.titleMedium)
+            Text("交互：${negotiation.stage} | 网络：${network.stage}", style = MaterialTheme.typography.titleMedium)
             Text(negotiation.message)
             Text(network.message)
             if (negotiation.busy || network.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (operationBusy) Text("Espera el resultado para guardar el diagn\u00f3stico, o pulsa Detener para cancelar el intento.")
-            OutlinedButton(onClick = model::stop) { Text("Detener b\u00fasqueda / enlace") }
+            if (operationBusy) Text("等待结果后再保存诊断，或点击“停止”取消本次尝试。")
+            OutlinedButton(onClick = model::stop) { Text("停止搜索 / 连接") }
             OutlinedButton(onClick = { requestedIccoaOnly = false; if (model.discovery.hasPermissions()) model.scan(false) else permission.launch(model.discovery.requiredPermissions()) }, enabled = !scanning && !gattBusy) { Text("B\u00fasqueda general Classic + BLE") }
-            TextButton(onClick = { showOthers = !showOthers }) { Text("${if (showOthers) "Ocultar" else "Mostrar"} otras observaciones (${devices.size - candidates.size})") }
+            TextButton(onClick = { showOthers = !showOthers }) { Text("${if (showOthers) "隐藏" else "显示"}其他观测 (${devices.size - candidates.size})") }
             if (showOthers) devices.filter { it.recognizedServices.isEmpty() }.forEach { device ->
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
                     Text(device.name, style = MaterialTheme.typography.titleMedium)
                     Text("${device.transport} | ID ${device.id} | RSSI ${device.rssi ?: "?"}")
-                    Text("Sin UUID ICCOA reconocido. El nombre no identifica el protocolo.")
-                    if (device.transport == "BLE") OutlinedButton(onClick = { pendingPeer = device.id }, enabled = !gattBusy && device.connectable != false) { Text("Comprobar servicios BLE") }
+                    Text("没有识别到 ICCOA UUID。名称并不能确定协议。")
+                    if (device.transport == "BLE") OutlinedButton(onClick = { pendingPeer = device.id }, enabled = !gattBusy && device.connectable != false) { Text("检查 BLE 服务") }
                 } }
             }
-            OutlinedButton(enabled = !operationBusy, onClick = { if (model.captureExport()) export.launch("aionlink-diagnostics.txt") }) { Text("Guardar diagn\u00f3stico") }
-            Text("Conexión por cable", style = MaterialTheme.typography.titleLarge)
+            OutlinedButton(enabled = !operationBusy, onClick = { if (model.captureExport()) export.launch("aionlink-diagnostics.txt") }) { Text("保存诊断") }
+            Text("有线连接", style = MaterialTheme.typography.titleLarge)
             Text("USB: ${cable.stage} • Accesorios AOA: ${cable.accessories.size}")
-            Text("Alimentación reportada USB: ${cable.usbPower} • Dispositivos modo host: ${cable.hostDevices}")
-            OutlinedButton(onClick = model.usb::refresh) { Text("Actualizar USB") }
-            if (cable.accessories.isEmpty()) Text("Esperando accesorio AOA. Cargar el teléfono o tener ADB por cable no demuestra un enlace ICCOA; el receptor debe iniciar el modo accesorio.")
+            Text("USB 供电：${cable.usbPower} • 主机模式设备：${cable.hostDevices}")
+            OutlinedButton(onClick = model.usb::refresh) { Text("刷新 USB") }
+            if (cable.accessories.isEmpty()) Text("正在等待 AOA 配件。仅给手机充电或使用有线 ADB 并不代表 ICCOA 连接；需要接收端发起配件模式。")
             cable.accessories.forEach { accessory ->
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
                     Text(accessory.label)
-                    Text("ID temporal ${accessory.id} • Permiso: ${accessory.permission}")
-                    OutlinedButton(onClick = { pendingUsb = accessory.id to false }, enabled = !cable.busy) { Text("Abrir USB y observar") }
-                    if (accessory.observedIccoa) OutlinedButton(onClick = { pendingUsb = accessory.id to true }, enabled = !cable.busy) { Text("Iniciar canales USB (experimental)") }
+                    Text("临时 ID ${accessory.id} • 权限：${accessory.permission}")
+                    OutlinedButton(onClick = { pendingUsb = accessory.id to false }, enabled = !cable.busy) { Text("打开 USB 并观察") }
+                    if (accessory.observedIccoa) OutlinedButton(onClick = { pendingUsb = accessory.id to true }, enabled = !cable.busy) { Text("启动 USB 通道（实验性）") }
                 } }
             }
-            if (cable.busy) OutlinedButton(onClick = { model.usb.stop("Cancelado por el usuario") }) { Text("Cerrar USB") }
+            if (cable.busy) OutlinedButton(onClick = { model.usb.stop("用户已取消") }) { Text("关闭 USB") }
             Text("USB: ${cable.bytesRead} bytes recibidos; ${cable.frames} frames; ${cable.requestsSent} solicitudes enviadas")
             cable.message?.let { Text(it) }
-            Text("Conexión ICCOA", style = MaterialTheme.typography.titleLarge)
-            Text("Enlace GATT: ${inspection.stage}")
+            Text("ICCOA 连接", style = MaterialTheme.typography.titleLarge)
+            Text("GATT 连接：${inspection.stage}")
             if (inspection.stage == GattStage.INSPECTED) {
-                Text("Enlace BLE comprobado y cerrado. Servicios: ${inspection.serviceCount}. UnionShare presente: ${inspection.unionSharePresent}.")
+                Text("BLE 连接已检查并关闭。服务数：${inspection.serviceCount}。UnionShare 存在：${inspection.unionSharePresent}。")
                 inspection.knownCharacteristics.forEach { Text("${it.uuid} • propiedades ${it.properties}", style = MaterialTheme.typography.bodySmall) }
-                Text("Negociación ICCOA pendiente. Esta inspección no habilita proyección.")
+                Text("ICCOA 协商尚未完成。此次检查不会启用投屏。")
             }
             inspection.error?.let { Text(it) }
-            Text("Objetivo: interfaz propia sobre ICCOA. Puente Android Auto y Huawei Car sin implementar; CarbitLink no identificado en este vehículo.")
-            Text("Perfil de investigación: ${VehicleProfiles.aionI60.brand} ${VehicleProfiles.aionI60.model} — NOT YET VERIFIED")
-            Text("Diagnóstico", style = MaterialTheme.typography.titleLarge)
-            Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nPermisos concedidos: ${model.discovery.hasPermissions()}\nTransporte: descubrimiento Classic/BLE; sin canal de sesión")
-            OutlinedButton(enabled = !operationBusy, onClick = { if (model.captureExport()) export.launch("aionlink-diagnostics.txt") }) { Text("Exportar diagnóstico anonimizado") }
+            Text("目标：基于 ICCOA 的自研界面。Android Auto 与华为 Car 桥接尚未实现；本车未识别到 CarbitLink。")
+            Text("研究配置：${VehicleProfiles.aionI60.brand} ${VehicleProfiles.aionI60.model} — 尚未验证")
+            Text("诊断", style = MaterialTheme.typography.titleLarge)
+            Text("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n已授予权限：${model.discovery.hasPermissions()}\n传输：Classic/BLE 发现；无会话通道")
+            OutlinedButton(enabled = !operationBusy, onClick = { if (model.captureExport()) export.launch("aionlink-diagnostics.txt") }) { Text("导出匿名诊断") }
             events.takeLast(20).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }

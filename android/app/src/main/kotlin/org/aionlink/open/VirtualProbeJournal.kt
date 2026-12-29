@@ -8,7 +8,7 @@ internal class VirtualProbeJournal(context: Context, name: String = "virtual-pro
     private val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     fun start() {
-        preferences.edit().putBoolean("active", true).putString("records", stamp("Inicio de prueba local")).apply()
+        preferences.edit().putBoolean("active", true).putString("records", stamp("本地测试开始")).apply()
     }
 
     fun sample(message: String) {
@@ -25,9 +25,9 @@ internal class VirtualProbeJournal(context: Context, name: String = "virtual-pro
 
     fun snapshot(): String {
         val records = preferences.getString("records", "").orEmpty()
-        if (records.isEmpty()) return "Sin prueba virtual guardada"
+        if (records.isEmpty()) return "没有保存的虚拟测试"
         val state = if (preferences.getBoolean("active", false)) "EN_CURSO_O_INTERRUMPIDA" else "FINALIZADA"
-        return "Última prueba virtual: $state; solo datos sintéticos\n$records"
+        return "上次虚拟测试：$state；仅合成数据\n$records"
     }
 
     private fun stamp(message: String) = "${Instant.now()} $message"

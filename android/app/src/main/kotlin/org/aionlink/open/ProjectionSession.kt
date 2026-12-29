@@ -87,7 +87,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         val logged = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
         fun logFrame(label: String, frame: CarFrame) {
             if (logged.getOrPut(label) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet() > MAX_LOGGED_FRAMES) return
-            event("Canal $label recibió: categoría=${frame.category}; método=${frame.method} " +
+            event("通道 $label 收到：类别=${frame.category}；方法=${frame.method} " +
                 "(${SessionControlServer.methodName(frame.method)}); tipo=${frame.messageType}")
         }
         fun passive(port: Int, label: String, assign: (SessionControlServer) -> Unit) = try {
@@ -95,9 +95,9 @@ class ProjectionSession(private val context: Context, private val savings: Phone
                 onCustomKey = { body -> customKey(label, body) }) { status ->
                 if (label == "MEDIA") mediaStage = status.stage else sensorStage = status.stage
                 val text = "MEDIA $mediaStage • SENSOR $sensorStage"
-                if (mutableAux.value != text) { mutableAux.value = text; event("Canal $label: ${status.stage}") }
+                if (mutableAux.value != text) { mutableAux.value = text; event("通道 $label：${status.stage}") }
             }.also { it.start(); assign(it) }
-        } catch (_: java.io.IOException) { event("Canal $label: BIND_FAILED") }
+        } catch (_: java.io.IOException) { event("通道 $label：绑定失败") }
         passive(SessionControlServer.MEDIA_PORT, "MEDIA") { mediaServer = it }
         passive(SessionControlServer.SENSOR_PORT, "SENSOR") { sensorServer = it }
         try {
@@ -109,19 +109,19 @@ class ProjectionSession(private val context: Context, private val savings: Phone
                     SessionControlServer.METHOD_DISCONNECT -> main.post { stop("COCHE_PIDIO_DESCONEXION") }
                     SessionControlServer.METHOD_CAR_TO_FOREGROUND -> { encoder?.requestKeyframe(); carDisplay?.requestKeyframe(); main.post { openLauncherOnce() } }
                 }
-            }, onSent = { event("Canal CONTROL envió: $it") }, onCustomKey = { body -> customKey("CONTROL", body) }, onStatus = { status ->
-                if (mutableControl.value.stage != status.stage) event("Canal CONTROL: ${status.stage}")
+            }, onSent = { event("CONTROL 通道已发送：$it") }, onCustomKey = { body -> customKey("CONTROL", body) }, onStatus = { status ->
+                if (mutableControl.value.stage != status.stage) event("CONTROL 通道：${status.stage}")
                 // The car is gone (left the car, link lost or closed): end everything now so the next connection
                 // starts clean and Android Auto is released, instead of a half-open session waiting forever.
                 if (status.stage in SessionControlServer.LOST_STAGES && mutableControl.value.stage == "CONNECTED")
                     main.post { stop("COCHE_PERDIDO_${status.stage}") }
-                if (mutableControl.value.carConfig != status.carConfig) event("Configuración del coche: ${status.carConfig}")
+                if (mutableControl.value.carConfig != status.carConfig) event("车机配置：${status.carConfig}")
                 mutableControl.value = status
             }).also { it.start(); controlServer = it }
         } catch (_: java.io.IOException) { sessionKey.fill(0); mutableControl.value = ControlChannelStatus("BIND_FAILED") }
         try {
             UibcServer(local, onEvent = ::onUibc, onStatus = { stage ->
-                if (mutableTouch.value.stage != stage) event("Táctil UIBC: $stage")
+                if (mutableTouch.value.stage != stage) event("UIBC 触控：$stage")
                 mutableTouch.value = mutableTouch.value.copy(stage = stage)
             }, decrypt = { data -> uibcKey?.let { key -> try { ExperimentalAuthCrypto.sessionOpen(key, data) } catch (_: Exception) { null } } })
                 .also { it.start(); uibcServer = it }
@@ -140,16 +140,16 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         if (carDisplay != null || launcherOpened || !savings.launcher.value) return
         launcherOpened = true
         val service = TouchInjectionService.instance
-        if (service == null) { event("Lanzador no abierto: el servicio de accesibilidad no está activo"); return }
+        if (service == null) { event("启动器未打开：无障碍服务未启用"); return }
         service.showCarButtons()
         service.openCarLauncher()
-        event("Lanzador abierto en el teléfono")
+        event("已在手机上打开启动器")
     }
 
     private fun customKey(channel: String, body: ByteArray) {
         val parsed = org.aionlink.projection.CarKeys.parseCustomKeyEvent(body)
         body.fill(0)
-        if (parsed == null) { main.post { event("Tecla del coche ($channel): mensaje no válido") }; return }
+        if (parsed == null) { main.post { event("车机按键（$channel）：消息无效") }; return }
         main.post { carKey(parsed.first, parsed.second, channel) }
     }
 
@@ -162,14 +162,14 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         val keys = org.aionlink.projection.CarKeys
         val android = keys.toAndroid(code)
         val target = when {
-            android == null -> "sin acción"
-            headunitBridge != null -> if (headunitBridge?.key(action, android) == true) "Android Auto" else "puente sin conexión"
-            keys.isMedia(android) -> { dispatchMediaKey(action, android); "reproductor del teléfono" }
-            carDisplay == null && action == 1 -> { TouchInjectionService.instance?.key(UibcEvent.Key(action, android, 0)); "teléfono" }
-            else -> "sin acción en este modo"
+            android == null -> "无操作"
+            headunitBridge != null -> if (headunitBridge?.key(action, android) == true) "Android Auto" else "桥接未连接"
+            keys.isMedia(android) -> { dispatchMediaKey(action, android); "手机播放器" }
+            carDisplay == null && action == 1 -> { TouchInjectionService.instance?.key(UibcEvent.Key(action, android, 0)); "手机" }
+            else -> "此模式下无操作"
         }
-        if (action == 0 || android == null) event("Tecla del coche ($channel): código=$code (${keys.name(code)}); " +
-            "acción=${if (action == 0) "pulsar" else "soltar"} → $target")
+        if (action == 0 || android == null) event("车机按键（$channel）：代码=$code (${keys.name(code)})；" +
+            "动作=${if (action == 0) "按下" else "松开"} → $target")
     }
 
     private fun dispatchMediaKey(action: Int, keyCode: Int) {
@@ -205,7 +205,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
             val service = TouchInjectionService.instance
             if (service == null) {
                 mutableTouch.value = mutableTouch.value.copy(stage = "SIN_ACCESIBILIDAD")
-                if (!touchWarned) { touchWarned = true; event("Táctil: el coche envía toques, pero el servicio de accesibilidad no está activo") }
+                if (!touchWarned) { touchWarned = true; event("触控：车机发送了触摸事件，但无障碍服务未启用") }
                 return@post
             }
             when (input) {
@@ -229,8 +229,8 @@ class ProjectionSession(private val context: Context, private val savings: Phone
 
     /** Manual fallback when the automatic start was blocked (for example, AionLink was not on screen). */
     fun showHeadunitOnCarDisplay(activity: Context): String {
-        return if (headunitBridge != null) "El puente de superficie ya fue solicitado; consulta los eventos"
-        else "Selecciona OpenHeadunit Lite antes de conectar y espera al inicio del vídeo"
+        return if (headunitBridge != null) "已请求过 Surface 桥接；请查看事件"
+        else "连接前请先选择 OpenHeadunit Lite 并等待视频开始"
     }
 
     private fun play(play: WfdPlay) {
@@ -239,8 +239,8 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         // Car mode only needs a projection for optional audio capture; mirroring needs it for the image.
         val granted = ProjectionService.takeProjection()
         if (granted == null && !carMode) {
-            mutableStream.value = StreamStatus("SIN_CAPTURA", "Pulsa 'Preparar captura de pantalla' antes de conectar")
-            event("Vídeo no iniciado: captura sin preparar para esta conexión")
+            mutableStream.value = StreamStatus("SIN_CAPTURA", "连接前请点击“准备截屏”")
+            event("未开始视频：本次连接尚未准备截屏")
             return
         }
         try {
@@ -279,7 +279,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
             // Car mode content is mostly static interface; it does not need the mirror's bitrate (see relayBitrate).
             val carBitrate = WfdFormats.relayBitrate(target.width, target.height, target.fps)
             val label = "${target.width}x${target.height}p${target.fps}; ${(if (carMode) carBitrate else target.bitrate) / 1000} kbps; origen=${target.source}; " +
-                if (externalHeadunit) "fuente=OPEN_HEADUNIT_EXPERIMENTAL" else if (carMode) "fuente=MODO_COCHE" else "fuente=ESPEJO"
+                if (externalHeadunit) "来源=OPEN_HEADUNIT_EXPERIMENTAL" else if (carMode) "来源=车机模式" else "来源=镜像"
             // Touch coordinates arrive in the frame the car displays, which is the encoded frame.
             videoWidth = target.width; videoHeight = target.height
             fun report() {
@@ -314,11 +314,11 @@ class ProjectionSession(private val context: Context, private val savings: Phone
             mutableStream.value = StreamStatus("STARTING", label, audio = audioState)
             if (withAudio && !audioFromBridge) try {
                 AudioCapture(granted!!, { frame, ptsUs -> streamer.onAudioFrame(frame, ptsUs) }, { error ->
-                    mutableStream.value = mutableStream.value.copy(audio = error); event("Audio detenido: $error")
+                    mutableStream.value = mutableStream.value.copy(audio = error); event("音频已停止：$error")
                 }, onLevel = { level -> logAudioLevel(level) }).also { audioCapture = it; it.start() }
             } catch (error: Exception) { mutableStream.value = mutableStream.value.copy(audio = "START_${error.javaClass.simpleName}") }
-            event("Vídeo iniciado hacia el receptor: $label; M4=${play.mode.width}x${play.mode.height}p${play.mode.fps}; " +
-                "pantalla del coche=${play.carDisplay?.let { "${it.width}x${it.height}@${it.fps}" } ?: "no informada"}; audio=$audioState; táctil=${play.uibc}")
+            event("已开始向接收端发送视频：$label；M4=${play.mode.width}x${play.mode.height}p${play.mode.fps}； " +
+                "车机屏幕=${play.carDisplay?.let { "${it.width}x${it.height}@${it.fps}" } ?: "未上报"}；音频=$audioState；触控=${play.uibc}")
             if (!carMode) savings.onStreamStarted { streamer.accessUnits }
         } catch (error: Exception) { stopStream("START_${error.javaClass.simpleName}") }
     }
@@ -341,7 +341,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
 
     private fun startBridgeAudio(streamer: TsRtpStreamer): BridgeAudio? = try {
         BridgeAudio({ frame, ptsUs -> streamer.onAudioFrame(frame, ptsUs) }, { error ->
-            mutableStream.value = mutableStream.value.copy(audio = error); event("Audio del puente detenido: $error")
+            mutableStream.value = mutableStream.value.copy(audio = error); event("桥接音频已停止：$error")
         }, onLevel = { level -> logAudioLevel(level) }).also { bridgeAudio = it; it.start() }
     } catch (error: Exception) {
         mutableStream.value = mutableStream.value.copy(audio = "PUENTE_${error.javaClass.simpleName}"); null
@@ -357,7 +357,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         silentReports = if (silent) silentReports + 1 else 0
         if (audioLevelsLogged < 6 || changed) {
             audioLevelsLogged++
-            event(if (silent) "Audio capturado: silencio (nada capturable sonando)" else "Audio capturado: pico=$level%")
+            event(if (silent) "已采集音频：静音（当前没有可采集的声音）" else "已采集音频：峰值=$level%")
         }
     }
 
@@ -378,7 +378,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         datagrams?.close(); datagrams = null
         if (mutableStream.value.stage != "IDLE") {
             mutableStream.value = mutableStream.value.copy(stage = "STOPPED", detail = reason)
-            event("Vídeo detenido: $reason")
+            event("视频已停止：$reason")
         }
     }
 
@@ -389,7 +389,7 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         if (reason != null && wasStreaming) {
             dispatchMediaKey(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
             dispatchMediaKey(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
-            event("Reproducción pausada al terminar la sesión con el coche")
+            event("与车机会话结束时已暂停播放")
         }
         controlServer?.close(); controlServer = null
         mediaServer?.close(); mediaServer = null
@@ -397,6 +397,6 @@ class ProjectionSession(private val context: Context, private val savings: Phone
         uibcServer?.close(); uibcServer = null
         source?.close(); source = null
         uibcKey?.fill(0); uibcKey = null
-        if (reason != null && mutableRtsp.value.stage != "IDLE") event("Sesión de proyección cerrada: $reason")
+        if (reason != null && mutableRtsp.value.stage != "IDLE") event("投屏会话已关闭：$reason")
     }
 }

@@ -12,9 +12,9 @@ import androidx.compose.ui.platform.testTag
 fun CaptureAppGuide(onContinue: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Compartir una aplicación") },
-        text = { Text("En el selector de Android elige una aplicación y selecciona la ventana que quieras mostrar. La captura de esa app, su sonido y el táctil aún no están verificados en el coche. Al bloquear el teléfono la imagen puede detenerse. Si usas otra app, desactiva el lanzador automático de AionLink.") },
-        confirmButton = { TextButton(onClick = onContinue, modifier = Modifier.testTag("capture-app-continue")) { Text("Elegir en Android") } },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("capture-app-cancel")) { Text("Cancelar") } }
+        title = { Text("分享应用程序") },
+        text = { Text("在 Android 选择器中，选择一个应用程序，然后选择您想要显示的窗口。该应用程序的屏幕画面、声音和触摸功能尚未在车内进行验证。锁定手机时，图像可能会停止显示。如果您使用其他应用程序，请禁用 AionLink 的自动启动功能。") },
+        confirmButton = { TextButton(onClick = onContinue, modifier = Modifier.testTag("capture-app-continue")) { Text("在安卓系统上选择") } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("capture-app-cancel")) { Text("取消") } }
     )
 }

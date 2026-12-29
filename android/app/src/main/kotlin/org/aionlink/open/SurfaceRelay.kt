@@ -53,7 +53,7 @@ class SurfaceRelay(private val output: Surface, private val width: Int, private 
             try { setUp() } catch (error: Throwable) { failure = error } finally { ready.countDown() }
         }
         ready.await()
-        failure?.let { close(); throw IllegalStateException("No se pudo preparar el relé GL", it) }
+        failure?.let { close(); throw IllegalStateException("无法准备 GL 中继", it) }
     }
 
     private fun setUp() {

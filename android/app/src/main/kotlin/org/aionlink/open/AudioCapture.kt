@@ -120,7 +120,7 @@ class AacPump(
                     }
                 }
             }
-        } catch (error: Exception) { if (running) onError("AUDIO_IN_${error.javaClass.simpleName}") }
+        } catch (error: Exception) { if (running) onError("音频_输入_${error.javaClass.simpleName}") }
     }
 
     private fun drain(encoder: MediaCodec) {
@@ -143,7 +143,7 @@ class AacPump(
                 }
                 frame?.let { onFrame(it, info.presentationTimeUs) }
             }
-        } catch (error: Exception) { if (running) onError("AUDIO_OUT_${error.javaClass.simpleName}") }
+        } catch (error: Exception) { if (running) onError("音频_输出_${error.javaClass.simpleName}") }
     }
 
     override fun close() {

@@ -44,16 +44,16 @@ class BluetoothDiscovery(context: Context) {
             val key = device.address + transport
             val id = identities.getOrPut(key) { UUID.randomUUID().toString().take(8) }
             if (transport == "BLE") handles[id] = device
-            val item = DiscoveredDevice(id, device.name ?: "Sin nombre", transport, rssi,
+            val item = DiscoveredDevice(id, device.name ?: "无名称", transport, rssi,
                 services.size, AdvertisementEvidence.recognizedServices(services), connectable)
             mutableDevices.value = mergeObservation(mutableDevices.value, item)
-        } catch (_: SecurityException) { stop("Permiso Bluetooth revocado") }
+        } catch (_: SecurityException) { stop("蓝牙权限被撤销") }
     }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == BluetoothDevice.ACTION_FOUND) {
                 @Suppress("DEPRECATION") val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
-                device?.let { found(it, "Bluetooth Classic", intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).takeIf { it != Short.MIN_VALUE }?.toInt()) }
+                device?.let { found(it, "蓝牙 Classic", intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).takeIf { it != Short.MIN_VALUE }?.toInt()) }
             }
         }
     }
@@ -69,7 +69,7 @@ class BluetoothDiscovery(context: Context) {
             results.forEach { onScanResult(0, it) }
         }
         override fun onScanFailed(errorCode: Int) { handler.post {
-            if (generation == scanGeneration) stop("BLE: error $errorCode")
+            if (generation == scanGeneration) stop("BLE：错误 $errorCode")
         } }
     }
     fun requiredPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= 31)
@@ -80,11 +80,11 @@ class BluetoothDiscovery(context: Context) {
     @SuppressLint("MissingPermission", "UnspecifiedRegisterReceiverFlag")
     fun start(iccoaOnly: Boolean = true, onFinished: (String?) -> Unit) {
         stop()
-        if (!hasPermissions()) { onFinished("Permisos pendientes"); return }
+        if (!hasPermissions()) { onFinished("权限待授予"); return }
         val radio = adapter
-        if (radio == null) { onFinished("Bluetooth no disponible"); return }
+        if (radio == null) { onFinished("蓝牙不可用"); return }
         try {
-            if (!radio.isEnabled) { onFinished("Activa Bluetooth desde los ajustes del teléfono"); return }
+            if (!radio.isEnabled) { onFinished("请在手机设置中开启蓝牙"); return }
             mutableDevices.value = emptyList(); identities.clear(); handles.clear()
             completion = onFinished; scanning = true; mutableScanning.value = true
             // Bluetooth broadcasts originate from a privileged system component.
@@ -101,10 +101,10 @@ class BluetoothDiscovery(context: Context) {
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .setReportDelay(0).build()
             scanner?.startScan(filters, settings, callback)
-            if (!classic && scanner == null) { stop("No se pudo iniciar el descubrimiento"); return }
+            if (!classic && scanner == null) { stop("无法启动发现"); return }
             handler.postDelayed(timeout, 15000)
-        } catch (_: SecurityException) { stop("Permiso Bluetooth denegado") }
-        catch (_: IllegalStateException) { stop("Bluetooth no disponible") }
+        } catch (_: SecurityException) { stop("蓝牙权限被拒绝") }
+        catch (_: IllegalStateException) { stop("蓝牙不可用") }
     }
     @SuppressLint("MissingPermission")
     fun stop(error: String? = null) {

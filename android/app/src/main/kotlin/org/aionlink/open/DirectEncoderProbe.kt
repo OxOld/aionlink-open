@@ -50,7 +50,7 @@ internal class DirectEncoderProbe(private val width: Int, private val height: In
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (error: Exception) {
-            if (running) onError("DIBUJO_${error.javaClass.simpleName}")
+            if (running) onError("素描")
         }
     }
 

@@ -23,15 +23,15 @@ import java.net.NetworkInterface
 import java.net.Socket
 
 enum class NetworkStage { IDLE, PREPARING, READY, CONNECTING, CONNECTED, ERROR, CANCELLED }
-data class P2pStatus(val stage: NetworkStage = NetworkStage.IDLE, val message: String = "Red sin preparar", val mode: NetworkMode? = null) {
+data class P2pStatus(val stage: NetworkStage = NetworkStage.IDLE, val message: String = "网络未准备", val mode: NetworkMode? = null) {
     val busy get() = stage in setOf(NetworkStage.PREPARING, NetworkStage.CONNECTING)
     val handoffActive get() = stage in setOf(NetworkStage.CONNECTING, NetworkStage.CONNECTED)
 }
 enum class AuthProbeStage { IDLE, RUNNING, FINISHED, UNAVAILABLE, CANCELLED }
-data class AuthProbeStatus(val stage: AuthProbeStage = AuthProbeStage.IDLE, val detail: String = "Sin comprobar", val elapsedMs: Long? = null) {
+data class AuthProbeStatus(val stage: AuthProbeStage = AuthProbeStage.IDLE, val detail: String = "未检查", val elapsedMs: Long? = null) {
     val busy get() = stage == AuthProbeStage.RUNNING
 }
-data class AuthExchangeStatus(val stage: AuthProbeStage = AuthProbeStage.IDLE, val detail: String = "Sin iniciar") {
+data class AuthExchangeStatus(val stage: AuthProbeStage = AuthProbeStage.IDLE, val detail: String = "未开始") {
     val busy get() = stage == AuthProbeStage.RUNNING
 }
 class LocalP2p(val platformAddress: PlatformP2pAddress, val supports5Ghz: Boolean) {
@@ -85,31 +85,31 @@ class P2pConnector(context: Context) {
         override fun onFailure(reason: Int) {
             if (ticket != generation) return
             val detail = when (reason) {
-                WifiP2pManager.BUSY -> "BUSY; Android está ocupado, espera antes de reintentar"
-                WifiP2pManager.P2P_UNSUPPORTED -> "P2P_UNSUPPORTED; función no disponible"
-                WifiP2pManager.ERROR -> "ERROR; fallo interno de Android"
-                else -> "código $reason"
+                WifiP2pManager.BUSY -> "BUSY；Android 正忙，请稍后重试"
+                WifiP2pManager.P2P_UNSUPPORTED -> "P2P_UNSUPPORTED；功能不可用"
+                WifiP2pManager.ERROR -> "ERROR；Android 内部错误"
+                else -> "错误码 $reason"
             }
-            fail("Wi-Fi Direct no inició la operación: $detail")
+            fail("Wi-Fi Direct 未启动操作：$detail")
         }
     }
     fun prepare(onReady: (LocalP2p) -> Unit) {
         stop()
         mutableProbe.value = AuthProbeStatus()
-        if (!hasPermissions()) { fail("Falta permiso de dispositivos Wi-Fi cercanos"); return }
-        if (wifi?.isWifiEnabled != true || manager == null) { fail("Activa Wi-Fi para preparar el enlace"); return }
+        if (!hasPermissions()) { fail("缺少附近 Wi-Fi 设备权限"); return }
+        if (wifi?.isWifiEnabled != true || manager == null) { fail("请开启 Wi-Fi 以准备连接"); return }
         val ticket = generation
         mutable.value = P2pStatus(NetworkStage.PREPARING, "Solicitando identidad Wi-Fi Direct a Android")
-        arm(10000, "Android no entregó los datos P2P a tiempo")
+        arm(10000, "Android 未及时返回 P2P 数据")
         try {
             val connection = manager.initialize(context, Looper.getMainLooper()) {
-                if (ticket == generation) fail("Canal Wi-Fi Direct cerrado por Android")
+                if (ticket == generation) fail("Android 关闭了 Wi-Fi Direct 通道")
             }
             channel = connection
-            if (connection == null) { fail("Wi-Fi Direct no disponible"); return }
+            if (connection == null) { fail("Wi-Fi Direct 不可用"); return }
             manager.requestGroupInfo(connection) { existing ->
                 if (ticket != generation) return@requestGroupInfo
-                if (existing != null) { fail("Ya existe un grupo Wi-Fi Direct. Finalízalo antes de conectar AionLink"); return@requestGroupInfo }
+                if (existing != null) { fail("已存在一个 Wi-Fi Direct 组。请先结束它再连接 AionLink"); return@requestGroupInfo }
                 try {
                     manager.requestDeviceInfo(connection) { device ->
                         if (ticket != generation) return@requestDeviceInfo
@@ -117,29 +117,29 @@ class P2pConnector(context: Context) {
                         val identity = PlatformP2pAddress.fromPlatform(address)
                         disarm()
                         publish(NetworkStage.READY, when (identity.disclosure) {
-                            AddressDisclosure.AVAILABLE -> "Identidad P2P local preparada; sin enlace remoto"
-                            AddressDisclosure.ANDROID_ANONYMIZED -> "Android devolvió un dato anonimizado; experimento posible sólo con consentimiento"
-                            AddressDisclosure.UNAVAILABLE -> "Android no devolvió metadatos P2P utilizables"
+                            AddressDisclosure.AVAILABLE -> "本地 P2P 身份已准备好；尚无远程连接"
+                            AddressDisclosure.ANDROID_ANONYMIZED -> "Android 返回了匿名数据；仅在授权同意后可进行实验"
+                            AddressDisclosure.UNAVAILABLE -> "Android 未返回可用的 P2P 元数据"
                         })
                         onReady(LocalP2p(identity, wifi.is5GHzBandSupported))
                     }
-                } catch (_: SecurityException) { fail("Permisos Wi-Fi revocados") }
+                } catch (_: SecurityException) { fail("Wi-Fi 权限被撤销") }
             }
-        } catch (_: SecurityException) { fail("Permisos Wi-Fi pendientes") }
-        catch (_: IllegalStateException) { fail("Wi-Fi Direct no disponible") }
+        } catch (_: SecurityException) { fail("Wi-Fi 权限待授予") }
+        catch (_: IllegalStateException) { fail("Wi-Fi Direct 不可用") }
     }
     fun connect(info: ServerInfo) {
         val connection = channel
         val radio = manager
         if (connection == null || radio == null || mutable.value.stage != NetworkStage.READY) {
-            fail("La preparación P2P ya no está disponible"); return
+            fail("P2P 准备已不可用"); return
         }
         val ticket = generation
         mutable.value = mutable.value.copy(mode = info.mode)
         if (info.mode == NetworkMode.ACCESS_POINT) { connectAccessPoint(info, ticket); return }
         target = Target(info.ssid, info.mac)
-        publish(NetworkStage.CONNECTING, "Solicitando red Wi-Fi Direct del receptor; acepta el diálogo Android si aparece")
-        arm(45000, "No se formó la red Wi-Fi Direct en 45 segundos")
+        publish(NetworkStage.CONNECTING, "正在请求接收端的 Wi-Fi Direct 网络；如出现 Android 弹窗请确认")
+        arm(45000, "45 秒内未能建立 Wi-Fi Direct 网络")
         try {
             val filter = IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
             if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
@@ -150,32 +150,32 @@ class P2pConnector(context: Context) {
                 .setGroupOperatingFrequency(info.frequency).enablePersistentMode(false).build()
             submitted = true
             radio.connect(connection, config, action(ticket) { checkConnection(ticket) })
-        } catch (_: SecurityException) { fail("Permisos Wi-Fi revocados") }
-        catch (_: IllegalArgumentException) { fail("Android no admite los parámetros P2P recibidos; contenido omitido") }
-        catch (_: IllegalStateException) { fail("Wi-Fi Direct no disponible") }
+        } catch (_: SecurityException) { fail("Wi-Fi 权限被撤销") }
+        catch (_: IllegalArgumentException) { fail("Android 不支持收到的 P2P 参数；内容已省略") }
+        catch (_: IllegalStateException) { fail("Wi-Fi Direct 不可用") }
     }
     private fun connectAccessPoint(info: ServerInfo, ticket: Int) {
-        val service = connectivity ?: return fail("Servicio de red no disponible")
-        publish(NetworkStage.CONNECTING, "El receptor indicó modo AP; acepta la conexión Wi-Fi solicitada por Android")
-        arm(45000, "La red AP del receptor no se obtuvo en 45 segundos")
+        val service = connectivity ?: return fail("网络服务不可用")
+        publish(NetworkStage.CONNECTING, "接收端指示为 AP 模式；请接受 Android 请求的 Wi-Fi 连接")
+        arm(45000, "45 秒内未获取到接收端的 AP 网络")
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 if (ticket != generation || apCallback !== this) return
                 apNetwork = network; disarm()
-                publish(NetworkStage.CONNECTED, "Android concedió la red AP solicitada para este receptor. Autenticación ICCOA pendiente")
+                publish(NetworkStage.CONNECTED, "Android 已授予该接收端请求的 AP 网络。ICCOA 认证待完成")
             }
             override fun onUnavailable() {
-                if (ticket == generation && apCallback === this) fail("Android no autorizó o no pudo obtener la red AP solicitada")
+                if (ticket == generation && apCallback === this) fail("Android 未授权或无法获取所请求的 AP 网络")
             }
             override fun onLost(network: Network) {
-                if (ticket == generation && apCallback === this && apNetwork == network) fail("La red AP concedida se desconectó")
+                if (ticket == generation && apCallback === this && apNetwork == network) fail("已授予的 AP 网络已断开")
             }
         }
         apCallback = callback
         try { service.requestNetwork(accessPointRequest(info), callback, handler, 45000) }
-        catch (_: SecurityException) { fail("Android no autorizó la solicitud de red AP") }
-        catch (_: IllegalArgumentException) { fail("Parámetros de red AP no admitidos; contenido omitido") }
-        catch (_: IllegalStateException) { fail("Solicitud de red AP no disponible") }
+        catch (_: SecurityException) { fail("Android 未授权 AP 网络请求") }
+        catch (_: IllegalArgumentException) { fail("不支持 AP 网络参数；内容已省略") }
+        catch (_: IllegalStateException) { fail("AP 网络请求不可用") }
     }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -191,7 +191,7 @@ class P2pConnector(context: Context) {
             radio.requestConnectionInfo(connection) { link ->
                 if (ticket != generation) return@requestConnectionInfo
                 if (!link.groupFormed) {
-                    if (mutable.value.stage == NetworkStage.CONNECTED) fail("La red del receptor se desconectó")
+                    if (mutable.value.stage == NetworkStage.CONNECTED) fail("接收端网络已断开")
                     return@requestConnectionInfo
                 }
                 try {
@@ -200,7 +200,7 @@ class P2pConnector(context: Context) {
                         val expected = target ?: return@requestGroupInfo
                         if (group == null || link.isGroupOwner || group.networkName != expected.ssid ||
                             group.owner?.deviceAddress?.equals(expected.mac, true) != true) {
-                            fail("El grupo formado no coincide con el receptor seleccionado; no se declara conectado")
+                            fail("已形成的组与所选接收端不一致；不判定为已连接")
                             return@requestGroupInfo
                         }
                         ownedGroup = true
@@ -210,11 +210,11 @@ class P2pConnector(context: Context) {
                             !ownerAddress.isLoopbackAddress && !ownerAddress.isMulticastAddress && !interfaceName.isNullOrBlank())
                             VerifiedEndpoint(ownerAddress, interfaceName) else null
                         disarm()
-                        publish(NetworkStage.CONNECTED, "Red del receptor conectada. Autenticación ICCOA y proyección pendientes")
+                        publish(NetworkStage.CONNECTED, "接收端网络已连接。ICCOA 认证与投屏待完成")
                     }
-                } catch (_: SecurityException) { fail("Permisos Wi-Fi revocados") }
+                } catch (_: SecurityException) { fail("Wi-Fi 权限被撤销") }
             }
-        } catch (_: SecurityException) { fail("Permisos Wi-Fi revocados") }
+        } catch (_: SecurityException) { fail("Wi-Fi 权限被撤销") }
     }
     private fun arm(ms: Long, message: String) {
         disarm()
@@ -227,17 +227,17 @@ class P2pConnector(context: Context) {
         if (mutableProbe.value.busy || mutableExchange.value.busy) return
         authProbeCount++
         if (mutable.value.stage != NetworkStage.CONNECTED || mutable.value.mode != NetworkMode.P2P) {
-            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "P2P del receptor no conectado"))
+            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "接收端 P2P 未连接"))
             return
         }
         val endpoint = verifiedEndpoint
         if (endpoint == null) {
-            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "Android no proporcionó destino e interfaz del grupo"))
+            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "Android 未提供组的地址和接口"))
             return
         }
         val service = connectivity
         if (service == null) {
-            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "Servicio de red no disponible"))
+            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "网络服务不可用"))
             return
         }
         val matchedNetwork = try {
@@ -253,14 +253,14 @@ class P2pConnector(context: Context) {
         } catch (_: java.net.SocketException) { null } catch (_: SecurityException) { null }
         else null
         if (matchedNetwork == null && sourceAddress == null) {
-            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "Sin Network P2P ni dirección local inequívoca de la interfaz del grupo"))
+            finishProbe(AuthProbeStatus(AuthProbeStage.UNAVAILABLE, "既没有 P2P Network，也没有该组接口的唯一本地地址"))
             return
         }
         val routeMode = if (matchedNetwork != null) "NETWORK" else "P2P_SOURCE"
         val ticket = ++probeGeneration
         val socket = Socket()
         probeSocket = socket
-        mutableProbe.value = AuthProbeStatus(AuthProbeStage.RUNNING, "Comprobando canal TCP; ruta=$routeMode; sin enviar datos")
+        mutableProbe.value = AuthProbeStatus(AuthProbeStage.RUNNING, "正在检查 TCP 通道；路由=$routeMode；不发送数据")
         val started = SystemClock.elapsedRealtime()
         Thread {
             val result = OneShotTcpProbe.check(socket, endpoint.address, 57209, 2500) {
@@ -284,9 +284,9 @@ class P2pConnector(context: Context) {
         if (mutableProbe.value.busy || mutableExchange.value.busy) { pin.fill(0); clientId.fill(0); return }
         val endpoint = verifiedEndpoint
         if (mutable.value.stage != NetworkStage.CONNECTED || mutable.value.mode != NetworkMode.P2P || endpoint == null) {
-            unavailable("Grupo P2P del receptor no disponible"); return
+            unavailable("接收端 P2P 组不可用"); return
         }
-        val service = connectivity ?: run { unavailable("Servicio de red no disponible"); return }
+        val service = connectivity ?: run { unavailable("网络服务不可用"); return }
         val matched = try {
             @Suppress("DEPRECATION")
             service.allNetworks.firstOrNull { service.getLinkProperties(it)?.interfaceName == endpoint.interfaceName }
@@ -297,7 +297,7 @@ class P2pConnector(context: Context) {
             } ?: emptyList()
             P2pSourceAddress.select(endpoint.address, addresses)
         } catch (_: java.net.SocketException) { null } catch (_: SecurityException) { null } else null
-        if (matched == null && source == null) { unavailable("Ruta P2P no disponible"); return }
+        if (matched == null && source == null) { unavailable("P2P 路由不可用"); return }
         val ticket = ++probeGeneration
         val socket = Socket(); probeSocket = socket
         val route = if (matched != null) "NETWORK" else "P2P_SOURCE"
@@ -319,12 +319,12 @@ class P2pConnector(context: Context) {
             handler.post {
                 if (ticket != probeGeneration) return@post
                 handler.removeCallbacks(deadline); exchangeTimeout = null; probeSocket = null
-                mutableExchange.value = AuthExchangeStatus(AuthProbeStage.FINISHED, "$result; ruta=$route; sesión no confirmada")
+                mutableExchange.value = AuthExchangeStatus(AuthProbeStage.FINISHED, "$result；路由=$route；会话未确认")
             }
         }.apply { name = "AionLink-auth-request"; isDaemon = true; start() }
     }
     private fun fail(message: String) { release(); publish(NetworkStage.ERROR, message) }
-    fun stop(reason: String = "Preparación/red de AionLink detenida") {
+    fun stop(reason: String = "AionLink 的准备/网络已停止") {
         val wasActive = mutable.value.stage !in setOf(NetworkStage.IDLE, NetworkStage.ERROR, NetworkStage.CANCELLED)
         release()
         if (wasActive) publish(NetworkStage.CANCELLED, reason)
@@ -335,8 +335,8 @@ class P2pConnector(context: Context) {
         exchangeTimeout?.let(handler::removeCallbacks); exchangeTimeout = null
         try { probeSocket?.close() } catch (_: java.io.IOException) { }
         probeSocket = null
-        if (mutableProbe.value.busy) finishProbe(AuthProbeStatus(AuthProbeStage.CANCELLED, "La red o el intento se detuvo"))
-        if (mutableExchange.value.busy) mutableExchange.value = AuthExchangeStatus(AuthProbeStage.CANCELLED, "La red o el intento se detuvo")
+        if (mutableProbe.value.busy) finishProbe(AuthProbeStatus(AuthProbeStage.CANCELLED, "网络或尝试已停止"))
+        if (mutableExchange.value.busy) mutableExchange.value = AuthExchangeStatus(AuthProbeStage.CANCELLED, "网络或尝试已停止")
         verifiedEndpoint = null
         disarm()
         val callback = apCallback; apCallback = null; apNetwork = null

@@ -35,9 +35,9 @@ class CarModeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Modo coche", NotificationManager.IMPORTANCE_LOW))
-        val notification = Notification.Builder(this, CHANNEL).setContentTitle("AionLink: modo coche")
-            .setContentText("Enviando el panel de AionLink al coche; puedes apagar la pantalla").setSmallIcon(android.R.drawable.ic_menu_upload)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "车载模式", NotificationManager.IMPORTANCE_LOW))
+        val notification = Notification.Builder(this, CHANNEL).setContentTitle("AionLink：车载模式")
+            .setContentText("正在将 AionLink 面板发送至车辆；您可以关闭屏幕").setSmallIcon(android.R.drawable.ic_menu_upload)
             .setOngoing(true).build()
         try {
             startForeground(3, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

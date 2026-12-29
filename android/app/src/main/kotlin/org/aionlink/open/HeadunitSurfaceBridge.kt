@@ -29,12 +29,12 @@ class HeadunitSurfaceBridge(
             if (message.data.getBoolean("attached")) {
                 val audioState = when {
                     audio == null -> ""
-                    message.data.getBoolean("audio") -> "; audio por el puente aceptado"
-                    else -> "; esta versión de OpenHeadunit Lite no admite audio por el puente (sonará en el teléfono)"
+                    message.data.getBoolean("audio") -> "；已接受桥接音频"
+                    else -> "；此版本的 OpenHeadunit Lite 不支持通过桥接播放音频（将在手机上播放）"
                 }
-                report("Superficie aceptada$audioState; solicitando self mode. Vídeo y pantalla apagada sin verificar")
+                report("已接受表面$audioState；正在请求自检模式。视频和屏幕关闭，未进行验证")
                 OpenHeadunit.requestSelfModeWithoutUi(context)
-            } else report("OpenHeadunit Lite rechazó la superficie")
+            } else report("OpenHeadunit Lite 拒绝了该界面")
             true
         } else false
     })
@@ -50,13 +50,13 @@ class HeadunitSurfaceBridge(
                         audio?.let { putParcelable("audio", it.writeEnd) }
                     }
                 })
-            } catch (error: RemoteException) { report("Falló el envío de superficie: ${error.javaClass.simpleName}") }
+            } catch (error: RemoteException) { report("陆运发货失败：${error.javaClass.simpleName}") }
             // The receiver holds its own duplicate now; ours must close so the pipe ends when the receiver stops.
             audio?.releaseWriteEnd()
         }
-        override fun onServiceDisconnected(name: ComponentName) { remote = null; report("Puente de superficie desconectado") }
-        override fun onBindingDied(name: ComponentName) { remote = null; report("El servicio de superficie terminó") }
-        override fun onNullBinding(name: ComponentName) { report("OpenHeadunit Lite no ofrece el puente de superficie") }
+        override fun onServiceDisconnected(name: ComponentName) { remote = null; report("表面桥接已断开") }
+        override fun onBindingDied(name: ComponentName) { remote = null; report("地面服务已结束") }
+        override fun onNullBinding(name: ComponentName) { report("OpenHeadunit Lite 不提供表面桥接功能") }
     }
 
     fun start() {
@@ -64,9 +64,9 @@ class HeadunitSurfaceBridge(
             "com.andrerinas.openheadunit.aap.AionLinkSurfaceService"))
         try {
             bound = context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
-            if (!bound) report("No está disponible el servicio de superficie de OpenHeadunit Lite")
+            if (!bound) report("OpenHeadunit Lite 表面服务不可用")
         } catch (error: SecurityException) {
-            report("El puente requiere versiones de ambas apps con la misma firma")
+            report("桥接需要两个应用的版本具有相同的签名")
         }
     }
 

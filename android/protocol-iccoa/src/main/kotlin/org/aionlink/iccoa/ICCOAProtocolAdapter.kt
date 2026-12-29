@@ -5,6 +5,6 @@ import org.aionlink.protocol.*
 class ICCOAProtocolAdapter : ProtocolAdapter {
     override val id = "iccoa-research"
     override suspend fun negotiate(peer: Peer) = NegotiationResult.Unsupported(
-        "ICCOA: negociación y autenticación pendientes de investigación verificable"
+        "ICCOA：协商与认证仍待可验证的研究"
     )
 }

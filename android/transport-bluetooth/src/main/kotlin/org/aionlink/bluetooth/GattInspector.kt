@@ -36,17 +36,17 @@ class GattInspector(context: Context) {
                 handler.post {
                     if (!current(ticket, gatt)) return@post
                     if (status != BluetoothGatt.GATT_SUCCESS) {
-                        finish(GattInspection(GattStage.ERROR, peerId, statusCode = status, error = "Fallo de enlace GATT ($status)"))
+                        finish(GattInspection(GattStage.ERROR, peerId, statusCode = status, error = "GATT 连接失败（$status）"))
                     } else if (newState == BluetoothProfile.STATE_CONNECTED) {
                         mutableState.value = GattInspection(GattStage.LINK_CONNECTED, peerId)
                         try {
                             mutableState.value = GattInspection(GattStage.DISCOVERING_SERVICES, peerId)
-                            if (!gatt.discoverServices()) finish(GattInspection(GattStage.ERROR, peerId, error = "No se pudo iniciar el descubrimiento GATT"))
+                            if (!gatt.discoverServices()) finish(GattInspection(GattStage.ERROR, peerId, error = "无法启动 GATT 发现"))
                         } catch (_: SecurityException) {
-                            finish(GattInspection(GattStage.ERROR, peerId, error = "Permiso Bluetooth revocado"))
+                            finish(GattInspection(GattStage.ERROR, peerId, error = "蓝牙权限被撤销"))
                         }
                     } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                        finish(GattInspection(GattStage.DISCONNECTED, peerId, error = "El dispositivo cerró el enlace antes de obtener servicios"))
+                        finish(GattInspection(GattStage.DISCONNECTED, peerId, error = "设备在获取服务前关闭了连接"))
                     }
                 }
             }
@@ -54,7 +54,7 @@ class GattInspector(context: Context) {
                 handler.post {
                     if (!current(ticket, gatt)) return@post
                     if (status != BluetoothGatt.GATT_SUCCESS) {
-                        finish(GattInspection(GattStage.ERROR, peerId, statusCode = status, error = "Error al descubrir servicios ($status)"))
+                        finish(GattInspection(GattStage.ERROR, peerId, statusCode = status, error = "发现服务时出错（$status）"))
                         return@post
                     }
                     try {
@@ -63,23 +63,23 @@ class GattInspector(context: Context) {
                         val known = union?.characteristics?.map { it.uuid.toString() to it.properties } ?: emptyList()
                         finish(GattEvidence.summarize(peerId, services.map { it.uuid.toString() }, known))
                     } catch (_: SecurityException) {
-                        finish(GattInspection(GattStage.ERROR, peerId, error = "Permiso Bluetooth revocado"))
+                        finish(GattInspection(GattStage.ERROR, peerId, error = "蓝牙权限被撤销"))
                     }
                 }
             }
         }
         deadline = Runnable {
-            if (ticket == generation) finish(GattInspection(GattStage.TIMEOUT, peerId, error = "Sin respuesta GATT en 15 segundos"))
+            if (ticket == generation) finish(GattInspection(GattStage.TIMEOUT, peerId, error = "15 秒内无 GATT 响应"))
         }.also { handler.postDelayed(it, 15000) }
         try {
             active = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-            if (active == null) finish(GattInspection(GattStage.ERROR, peerId, error = "Android no creó el cliente GATT"))
+            if (active == null) finish(GattInspection(GattStage.ERROR, peerId, error = "Android 未创建 GATT 客户端"))
         } catch (_: SecurityException) {
-            finish(GattInspection(GattStage.ERROR, peerId, error = "Permiso de conexión Bluetooth denegado"))
+            finish(GattInspection(GattStage.ERROR, peerId, error = "蓝牙连接权限被拒绝"))
         } catch (_: IllegalArgumentException) {
-            finish(GattInspection(GattStage.ERROR, peerId, error = "Dispositivo BLE no válido"))
+            finish(GattInspection(GattStage.ERROR, peerId, error = "BLE 设备无效"))
         } catch (_: IllegalStateException) {
-            finish(GattInspection(GattStage.ERROR, peerId, error = "Bluetooth no disponible"))
+            finish(GattInspection(GattStage.ERROR, peerId, error = "蓝牙不可用"))
         }
     }
 
@@ -104,7 +104,7 @@ class GattInspector(context: Context) {
         completion = null
         generation++
         cleanup()
-        if (running) mutableState.value = GattInspection(GattStage.DISCONNECTED, peer, error = "Inspección cancelada")
+        if (running) mutableState.value = GattInspection(GattStage.DISCONNECTED, peer, error = "检查已取消")
     }
 
     private fun cleanup() {

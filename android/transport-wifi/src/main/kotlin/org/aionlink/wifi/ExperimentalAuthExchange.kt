@@ -46,7 +46,7 @@ object ExperimentalAuthExchange {
                 val version = if (response.version == 1793) "EXPECTED" else "OTHER_OR_MISSING"
                 val modes = response.workModes?.let { "0x" + Integer.toHexString(it) } ?: "AUSENTE"
                 val check = attempt.verify(response)
-                val summary = "RESPONSE_${check.name}; resultado=$outcome; versión=$version; workModes=$modes"
+                val summary = "RESPONSE_${check.name}；结果=$outcome；版本=$version；workModes=$modes"
                 if (check != PeerCheck.VERIFIED_PROOF_AND_SIGNATURE) return summary
                 val local = socket.localAddress as? Inet4Address ?: return "$summary; CONFIRM_NOT_SENT_NO_IPV4"
                 // Samsung starts its phone-side CONTROL/RTSP listeners right after confirmation; ours listen first.
@@ -56,7 +56,7 @@ object ExperimentalAuthExchange {
                 finally { cipher.fill(0) }
                 socket.getOutputStream().write(confirm!!)
                 socket.getOutputStream().flush()
-                return "$summary; CONFIRM_SENT; tras confirmación=${observeAfterConfirm(socket, input)}"
+                return "$summary；CONFIRM_SENT；确认后=${observeAfterConfirm(socket, input)}"
             }
         } catch (_: SocketTimeoutException) { return "TIMEOUT" }
         catch (_: EOFException) { return "TRUNCATED_OR_CLOSED" }
@@ -75,7 +75,7 @@ object ExperimentalAuthExchange {
         val header = ByteArray(20)
         input.readFully(header)
         val parsed = UCarFrameReader.header(header, 20 + ExperimentalAuthWire.MAX_BODY)
-        "FRAME categoría=${parsed.category} método=${parsed.method} tipo=${parsed.messageType} origen=${parsed.source}"
+        "FRAME 类别=${parsed.category} 方法=${parsed.method} 类型=${parsed.messageType} 来源=${parsed.source}"
     } catch (_: SocketTimeoutException) { "SIN_DATOS_1500MS" }
     catch (_: EOFException) { "CERRADO_POR_RECEPTOR" }
     catch (_: IOException) { "IO_FAILURE" }

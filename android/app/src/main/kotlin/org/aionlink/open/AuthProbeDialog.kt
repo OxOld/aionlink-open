@@ -9,9 +9,9 @@ import androidx.compose.runtime.Composable
 fun AuthProbeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Comprobar canal del vehículo") },
-        text = { Text("Con tu vehículo estacionado, se abrirá una conexión TCP breve al canal AUTH observado en Samsung y Xiaomi. No se envía clave ni mensaje. El resultado no confirma autenticación ni proyección y el receptor podría cerrar la red.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Comprobar mi vehículo") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        title = { Text("检查车辆频道") },
+        text = { Text("当您的车辆停放时，将打开一个短暂的 TCP 连接，连接到在三星和小米上观察到的 AUTH 通道。不会发送密钥或消息。结果既未确认身份验证，也未确认投影，接收方可能会关闭网络。") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("检查我的车辆") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }

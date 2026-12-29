@@ -64,7 +64,7 @@ class OwnDisplayProbe(
             val produced = framesSubmitted
             val elapsed = encoderProbe?.lastEncodedElapsed?.get() ?: 0L
             val sinceLast = if (elapsed == 0L) -1 else android.os.SystemClock.elapsedRealtime() - elapsed
-            onReport("Sonda de pantalla propia: en ${REPORT_MS / 1000}s vista=${now - reportedFrames}; dibujo directo=${drawn - reportedDrawn}; cuadros al encoder=${produced - reportedProduced}; H264=${encoded - reportedEncoded}; último H264 hace ms=$sinceLast; reloj H264 no creciente=$timestampRegressions; interactivo=$interactive; bloqueado=$locked")
+            onReport("自绘屏探针：${REPORT_MS / 1000}s 视图=${now - reportedFrames}；直接绘制=${drawn - reportedDrawn}；送入编码器帧数=${produced - reportedProduced}；H264=${encoded - reportedEncoded}；距上次 H264 毫秒=$sinceLast；H264 时间戳未递增=$timestampRegressions；交互=$interactive；已锁定=$locked")
             reportedFrames = now
             reportedDrawn = drawn
             reportedEncoded = encoded
@@ -87,7 +87,7 @@ class OwnDisplayProbe(
         }.also { it.show() }
         if (target == null) {
             startDrawing()
-            encoderProbe = DirectEncoderProbe(width, height) { error -> main.post { onReport("Sonda H264: $error") } }
+            encoderProbe = DirectEncoderProbe(width, height) { error -> main.post { onReport("H264 探针：$error") } }
             encoderProbe?.start()
         }
         main.postDelayed(report, REPORT_MS)
@@ -113,7 +113,7 @@ class OwnDisplayProbe(
                     surface.unlockCanvasAndPost(canvas)
                     Thread.sleep(DRAW_INTERVAL_MS)
                 }
-            } catch (_: InterruptedException) { } catch (_: RuntimeException) { if (drawing) onReport("Sonda: el dibujo directo se detuvo con un error") }
+            } catch (_: InterruptedException) { } catch (_: RuntimeException) { if (drawing) onReport("探针：直接绘制因错误而停止") }
         }, "AionLink-sonda-dibujo").apply { isDaemon = true; start() }
     }
 

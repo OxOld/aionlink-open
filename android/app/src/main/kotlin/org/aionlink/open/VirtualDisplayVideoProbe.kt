@@ -77,7 +77,7 @@ class VirtualDisplayVideoProbe(
             } ?: "?"
             val temperature = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
                 ?.takeIf { it != Int.MIN_VALUE }?.let { "%.1f°C".format(it / 10f) } ?: "?"
-            report("Pantalla virtual propia ${width}x$height: intervalo ms=$interval; dibujados=${nowDrawn - lastDrawn}; H264=${nowEncoded - lastEncoded}; TS/RTP cuadros=${nowMuxed - lastMuxed}; paquetes=${nowPackets - lastPackets}; descartados=${rejected.get()}; paquetes inválidos=${malformedPackets.get()}; último H264 hace ms=$age; estado al final: pantalla principal=$physicalState; interactivo=$interactive; bloqueado=$locked; batería=$level; temperatura=$temperature; servicio en primer plano=${VirtualProbeService.running.value}; no es DeX")
+            report("自建虚拟屏 ${width}x$height：间隔 ms=$interval；已绘制=${nowDrawn - lastDrawn}；H264=${nowEncoded - lastEncoded}；TS/RTP 帧=${nowMuxed - lastMuxed}；包数=${nowPackets - lastPackets}；丢弃=${rejected.get()}；无效包=${malformedPackets.get()}；距上次 H264 毫秒=$age；结束时状态：主屏=$physicalState；交互=$interactive；锁定=$locked；电量=$level；温度=$temperature；前台服务=${VirtualProbeService.running.value}；并非 DeX")
             lastDrawn = nowDrawn; lastEncoded = nowEncoded
             lastMuxed = nowMuxed; lastPackets = nowPackets
             lastReportElapsed = now
@@ -138,13 +138,13 @@ class VirtualDisplayVideoProbe(
                         }
                     }
                 } catch (error: Exception) {
-                    if (running) handler.post { if (running) report("Pantalla virtual propia: error H264 ${error.javaClass.simpleName}") }
+                    if (running) handler.post { if (running) report("自建虚拟屏：H264 错误 ${error.javaClass.simpleName}") }
                 }
             }, "AionLink-virtual-h264").apply { isDaemon = true; start() }
             val virtual = context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
                 "AionLink-virtual-probe", width, height, 160, input,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-            ) ?: error("No virtual display")
+            ) ?: error("无虚拟显示屏")
             display = virtual
             presentation = object : Presentation(context, virtual.display) {
                 override fun onCreate(savedInstanceState: Bundle?) {

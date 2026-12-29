@@ -13,7 +13,7 @@ import java.util.UUID
 
 enum class BootstrapStage { IDLE, CONNECTING, MTU, SERVICES, SUBSCRIBING, WRITING, WAITING_SERVER, READING_SERVER, SERVER_RECEIVED, ERROR, CANCELLED }
 data class BootstrapStatus(val stage: BootstrapStage = BootstrapStage.IDLE, val mtu: Int = 23,
-                           val bytesSent: Int = 0, val bytesReceived: Int = 0, val message: String = "Sin intercambio",
+                           val bytesSent: Int = 0, val bytesReceived: Int = 0, val message: String = "无交互",
                            val mode: String = "NONE", val writeConfirmed: Boolean = false) {
     val busy get() = stage in setOf(BootstrapStage.CONNECTING, BootstrapStage.MTU, BootstrapStage.SERVICES,
         BootstrapStage.SUBSCRIBING, BootstrapStage.WRITING, BootstrapStage.WAITING_SERVER, BootstrapStage.READING_SERVER)
@@ -50,7 +50,7 @@ class BleNegotiator(context: Context) {
         cancel()
         val ticket = generation
         payload = info?.encode(); output = onServer
-        mutable.value = BootstrapStatus(BootstrapStage.CONNECTING, message = "Abriendo enlace BLE",
+        mutable.value = BootstrapStatus(BootstrapStage.CONNECTING, message = "正在打开 BLE 连接",
             mode = when {
                 info == null -> "READ_ONLY_NO_PIN"
                 info.usesAnonymizedMetadata -> "CLIENT_INFO_PLATFORM_ANONYMIZED_EXPERIMENT"
@@ -58,17 +58,17 @@ class BleNegotiator(context: Context) {
             })
         fun dispatch(gatt: BluetoothGatt, block: () -> Unit) { handler.post {
             if (generation == ticket && active === gatt) try { block() }
-            catch (_: SecurityException) { fail("Permisos Bluetooth revocados") }
-            catch (_: IllegalArgumentException) { fail("Parámetros BLE no admitidos; datos omitidos") }
-            catch (_: IllegalStateException) { fail("Bluetooth no disponible") }
+            catch (_: SecurityException) { fail("蓝牙权限被撤销") }
+            catch (_: IllegalArgumentException) { fail("不支持 BLE 参数；数据已省略") }
+            catch (_: IllegalStateException) { fail("蓝牙不可用") }
         } }
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) = dispatch(gatt) {
-                if (status != BluetoothGatt.GATT_SUCCESS) fail("Error de enlace GATT ($status); estado Android=$newState; etapa=${mutable.value.stage}; escritura confirmada=${mutable.value.writeConfirmed}; no determina causa ni rechazo de PIN")
+                if (status != BluetoothGatt.GATT_SUCCESS) fail("GATT 连接错误（$status）；Android 状态=$newState；阶段=${mutable.value.stage}；写入确认=${mutable.value.writeConfirmed}；不能据此判断原因或 PIN 是否被拒绝")
                 else if (newState == BluetoothProfile.STATE_CONNECTED && mutable.value.stage == BootstrapStage.CONNECTING) {
-                    update(BootstrapStage.MTU, "Negociando tamaño GATT")
+                    update(BootstrapStage.MTU, "正在协商 GATT 大小")
                     if (!gatt.requestMtu(512)) discover(gatt)
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) fail("El receptor cerró BLE durante el intercambio")
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) fail("接收端在交互过程中关闭了 BLE")
             }
             override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) = dispatch(gatt) {
                 if (mutable.value.stage == BootstrapStage.MTU) {
@@ -78,32 +78,32 @@ class BleNegotiator(context: Context) {
             }
             override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) = dispatch(gatt) {
                 if (mutable.value.stage != BootstrapStage.SERVICES) return@dispatch
-                if (status != BluetoothGatt.GATT_SUCCESS) { fail("Descubrimiento GATT falló ($status)"); return@dispatch }
+                if (status != BluetoothGatt.GATT_SUCCESS) { fail("GATT 发现失败（$status）"); return@dispatch }
                 val service = gatt.getService(UUID.fromString(AdvertisementEvidence.GATT_SERVICE))
                 client = service?.getCharacteristic(UUID.fromString(AdvertisementEvidence.CLIENT_INFO))
                 server = service?.getCharacteristic(UUID.fromString(AdvertisementEvidence.SERVER_INFO))
                 val tx = client; val rx = server
                 if (info == null) {
                     if (rx == null || rx.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) {
-                        fail("ServerInfo no permite lectura; hace falta ClientInfo con datos P2P locales reales"); return@dispatch
+                        fail("ServerInfo 不允许读取；需要带上真实本地 P2P 数据的 ClientInfo"); return@dispatch
                     }
-                    update(BootstrapStage.READING_SERVER, "Consultando ServerInfo legible; no se envía ClientInfo ni PIN")
+                    update(BootstrapStage.READING_SERVER, "正在查询可读的 ServerInfo；不发送 ClientInfo 或 PIN")
                     timeout?.let(handler::removeCallbacks)
                     timeout = Runnable {
-                        if (ticket == generation) fail("ServerInfo no respondió a la lectura en 15 segundos. No se envió ClientInfo ni PIN")
+                        if (ticket == generation) fail("ServerInfo 在 15 秒内未响应读取。未发送 ClientInfo 或 PIN")
                     }.also { handler.postDelayed(it, 15000) }
-                    if (!gatt.readCharacteristic(rx)) fail("Android no inició lectura ServerInfo")
+                    if (!gatt.readCharacteristic(rx)) fail("Android 未发起 ServerInfo 读取")
                     return@dispatch
                 }
                 if (tx == null || rx == null || tx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0 ||
                     rx.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0) {
-                    fail("Faltan características UnionShare de escritura/notificación"); return@dispatch
+                    fail("缺少 UnionShare 的写入/通知特征"); return@dispatch
                 }
                 if ((payload?.size ?: 0) > minOf(512, mutable.value.mtu - 3)) {
-                    fail("MTU insuficiente para ClientInfo; no se fragmenta sin protocolo verificado"); return@dispatch
+                    fail("MTU 不足以发送 ClientInfo；未经验证的协议下不做分片"); return@dispatch
                 }
                 update(BootstrapStage.SUBSCRIBING, "Preparando respuesta ServerInfo")
-                if (!gatt.setCharacteristicNotification(rx, true)) { fail("No se habilitó notificación local"); return@dispatch }
+                if (!gatt.setCharacteristicNotification(rx, true)) { fail("未启用本地通知"); return@dispatch }
                 val descriptor = rx.getDescriptor(cccd)
                 if (descriptor == null) write(gatt) // OEM inspected client also enables local notifications only.
                 else {
@@ -112,20 +112,20 @@ class BleNegotiator(context: Context) {
                         descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                         @Suppress("DEPRECATION") gatt.writeDescriptor(descriptor)
                     }
-                    if (!ok) fail("Android rechazó la solicitud de suscripción")
+                    if (!ok) fail("Android 拒绝了订阅请求")
                 }
             }
             override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = dispatch(gatt) {
                 if (mutable.value.stage == BootstrapStage.SUBSCRIBING && descriptor.uuid == cccd) {
-                    if (status == BluetoothGatt.GATT_SUCCESS) write(gatt) else fail("Suscripción GATT falló ($status)")
+                    if (status == BluetoothGatt.GATT_SUCCESS) write(gatt) else fail("GATT 订阅失败（$status）")
                 }
             }
             override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = dispatch(gatt) {
                 if (mutable.value.stage != BootstrapStage.WRITING || characteristic.uuid != client?.uuid) return@dispatch
-                if (status != BluetoothGatt.GATT_SUCCESS) { fail("ClientInfo no fue confirmado ($status)"); return@dispatch }
+                if (status != BluetoothGatt.GATT_SUCCESS) { fail("ClientInfo 未被确认（$status）"); return@dispatch }
                 mutable.value = mutable.value.copy(writeConfirmed = true)
                 payload?.fill(0); payload = null
-                update(BootstrapStage.WAITING_SERVER, "ClientInfo confirmado; esperando respuesta del receptor")
+                update(BootstrapStage.WAITING_SERVER, "ClientInfo 已确认；正在等待接收端响应")
                 delivery.acknowledge()?.let { accept(it) }
             }
             override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
@@ -142,16 +142,16 @@ class BleNegotiator(context: Context) {
             }
             private fun readResult(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
                 if (characteristic.uuid != UUID.fromString(AdvertisementEvidence.SERVER_INFO)) return
-                if (value.size > 4096) { dispatch(gatt) { fail("ServerInfo excede el límite") }; return }
+                if (value.size > 4096) { dispatch(gatt) { fail("ServerInfo 超出长度限制") }; return }
                 val copy = value.copyOf()
                 handler.post {
                     try {
                         if (ticket != generation || active !== gatt || mutable.value.stage != BootstrapStage.READING_SERVER) return@post
-                        if (status != BluetoothGatt.GATT_SUCCESS) { fail("Lectura ServerInfo rechazada ($status); no se intenta eludirla"); return@post }
+                        if (status != BluetoothGatt.GATT_SUCCESS) { fail("ServerInfo 读取被拒绝（$status）；不会尝试绕过"); return@post }
                         mutable.value = mutable.value.copy(bytesReceived = copy.size)
                         val parsed = try { ServerInfo.parseForNetwork(copy) } catch (error: IllegalArgumentException) {
                             val reason = (error as? ServerInfoException)?.fault?.name ?: "UNKNOWN"
-                            fail("ServerInfo no v\u00e1lido en READ ($reason); no se envi\u00f3 ClientInfo ni PIN. Contenido omitido")
+                            fail("ServerInfo 读取无效（$reason）；未发送 ClientInfo 或 PIN。内容已省略")
                             return@post
                         }
                         accept(parsed)
@@ -166,7 +166,7 @@ class BleNegotiator(context: Context) {
             }
             private fun receive(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
                 if (characteristic.uuid != UUID.fromString(AdvertisementEvidence.SERVER_INFO)) return
-                if (value.size > 4096) { dispatch(gatt) { fail("ServerInfo excede el límite") }; return }
+                if (value.size > 4096) { dispatch(gatt) { fail("ServerInfo 超出长度限制") }; return }
                 val copy = value.copyOf()
                 handler.post {
                     try {
@@ -174,30 +174,30 @@ class BleNegotiator(context: Context) {
                         mutable.value = mutable.value.copy(bytesReceived = copy.size)
                         val parsed = try { ServerInfo.parseForNetwork(copy) } catch (error: IllegalArgumentException) {
                             val reason = (error as? ServerInfoException)?.fault?.name ?: "UNKNOWN"
-                            fail("ServerInfo rechazado por nuestro parser ($reason); contenido omitido"); return@post
+                            fail("ServerInfo 被本地解析器拒绝（$reason）；内容已省略"); return@post
                         }
                         delivery.response(parsed)?.let { accept(it) }
                     } finally { copy.fill(0) }
                 }
             }
         }
-        timeout = Runnable { if (ticket == generation) fail("Intercambio BLE agotó 30 segundos; no prueba rechazo de autenticación") }
+        timeout = Runnable { if (ticket == generation) fail("BLE 交互超过 30 秒；这不能证明认证被拒绝") }
             .also { handler.postDelayed(it, 30000) }
         try {
             active = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-            if (active == null) fail("Android no creó el enlace BLE")
-        } catch (_: SecurityException) { fail("Permisos Bluetooth pendientes") }
-        catch (_: IllegalArgumentException) { fail("Dispositivo BLE no válido") }
-        catch (_: IllegalStateException) { fail("Bluetooth no disponible") }
+            if (active == null) fail("Android 未创建 BLE 连接")
+        } catch (_: SecurityException) { fail("蓝牙权限待授予") }
+        catch (_: IllegalArgumentException) { fail("BLE 设备无效") }
+        catch (_: IllegalStateException) { fail("蓝牙不可用") }
     }
     private fun discover(gatt: BluetoothGatt) {
-        update(BootstrapStage.SERVICES, "Buscando características UnionShare")
-        if (!gatt.discoverServices()) fail("No se inició descubrimiento GATT")
+        update(BootstrapStage.SERVICES, "正在查找 UnionShare 特征")
+        if (!gatt.discoverServices()) fail("未启动 GATT 发现")
     }
     private fun write(gatt: BluetoothGatt) {
-        val tx = client ?: return fail("ClientInfo no disponible")
-        val bytes = payload ?: return fail("Mensaje inicial no disponible")
-        update(BootstrapStage.WRITING, "Enviando ClientInfo propio")
+        val tx = client ?: return fail("ClientInfo 不可用")
+        val bytes = payload ?: return fail("初始消息不可用")
+        update(BootstrapStage.WRITING, "正在发送本地 ClientInfo")
         mutable.value = mutable.value.copy(bytesSent = bytes.size)
         val ok = if (Build.VERSION.SDK_INT >= 33) gatt.writeCharacteristic(tx, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
         else { @Suppress("DEPRECATION")
@@ -206,25 +206,25 @@ class BleNegotiator(context: Context) {
             tx.value = bytes
             @Suppress("DEPRECATION") gatt.writeCharacteristic(tx)
         }
-        if (!ok) fail("Android no aceptó la escritura ClientInfo")
+        if (!ok) fail("Android 未接受 ClientInfo 写入")
     }
     private fun accept(info: ServerInfo) {
         val next = output
         cleanup()
-        update(BootstrapStage.SERVER_RECEIVED, "ServerInfo de red recibido; modo=${info.mode}; puerto=${info.portStatus}; rango=${info.portRange}. BLE cerrado; autenticación ICCOA pendiente")
+        update(BootstrapStage.SERVER_RECEIVED, "收到网络 ServerInfo；模式=${info.mode}；端口=${info.portStatus}；范围=${info.portRange}。BLE 已关闭；ICCOA 认证待完成")
         next?.invoke(info)
     }
     private fun update(stage: BootstrapStage, message: String) { mutable.value = mutable.value.copy(stage = stage, message = message) }
     private fun fail(message: String) { cleanup(); update(BootstrapStage.ERROR, message) }
     fun reset() {
-        cancel("Nuevo intento")
-        mutable.value = BootstrapStatus(message = "Intercambio del nuevo intento todavía no iniciado")
+        cancel("新的尝试")
+        mutable.value = BootstrapStatus(message = "新尝试的交互尚未开始")
     }
-    fun cancel(reason: String = "Cancelación solicitada") {
+    fun cancel(reason: String = "已请求取消") {
         check(Looper.myLooper() == Looper.getMainLooper())
         val busy = mutable.value.busy
         cleanup()
-        if (busy) update(BootstrapStage.CANCELLED, "$reason; etapa anterior=${mutable.value.stage}; modo=${mutable.value.mode}")
+        if (busy) update(BootstrapStage.CANCELLED, "$reason；上一阶段=${mutable.value.stage}；模式=${mutable.value.mode}")
     }
     private fun cleanup() {
         generation++

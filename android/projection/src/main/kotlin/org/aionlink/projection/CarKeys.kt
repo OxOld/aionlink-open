@@ -74,17 +74,17 @@ object CarKeys {
     fun isMedia(androidCode: Int): Boolean = androidCode in mediaKeys
 
     fun name(code: Int): String = when (code) {
-        KEYCODE_HOME -> "inicio"; KEYCODE_BACK -> "atrás"; KEYCODE_CALL -> "llamar"; KEYCODE_ENDCALL -> "colgar"
-        KEYCODE_DPAD_UP -> "arriba"; KEYCODE_DPAD_DOWN -> "abajo"; KEYCODE_DPAD_LEFT -> "izquierda"
-        KEYCODE_DPAD_RIGHT -> "derecha"; KEYCODE_DPAD_CENTER -> "aceptar"; KEYCODE_VOLUME_UP -> "volumen+"
-        KEYCODE_VOLUME_DOWN -> "volumen-"; KEYCODE_HEADSETHOOK -> "auricular"; KEYCODE_SEARCH -> "voz"
-        KEYCODE_MEDIA_PLAY_PAUSE -> "play/pausa"; KEYCODE_MEDIA_STOP -> "stop"; KEYCODE_MEDIA_NEXT -> "siguiente"
-        KEYCODE_MEDIA_PREVIOUS -> "anterior"; KEYCODE_MEDIA_PLAY -> "play"; KEYCODE_MEDIA_PAUSE -> "pausa"
-        KEYCODE_MUSIC -> "música"; KEYCODE_VOICE_ASSIST -> "asistente"; MAIN -> "principal"; TEL -> "teléfono"
-        NAVI -> "navegación"; MEDIA -> "multimedia"; VR_START -> "voz inicio"; VR_STOP -> "voz fin"
-        NAVI_QUIT -> "salir navegación"; NEXT_FOCUS -> "foco siguiente"; PRE_FOCUS -> "foco anterior"
-        IN_FOCUS -> "entrar foco"; OUT_FOCUS -> "salir foco"; MEDIA_FAVOR -> "favorito"
-        else -> "desconocida"
+        KEYCODE_HOME -> "主页"; KEYCODE_BACK -> "返回"; KEYCODE_CALL -> "拨号"; KEYCODE_ENDCALL -> "挂断"
+        KEYCODE_DPAD_UP -> "上"; KEYCODE_DPAD_DOWN -> "下"; KEYCODE_DPAD_LEFT -> "左"
+        KEYCODE_DPAD_RIGHT -> "右"; KEYCODE_DPAD_CENTER -> "确定"; KEYCODE_VOLUME_UP -> "音量+"
+        KEYCODE_VOLUME_DOWN -> "音量-"; KEYCODE_HEADSETHOOK -> "耳机"; KEYCODE_SEARCH -> "语音"
+        KEYCODE_MEDIA_PLAY_PAUSE -> "播放/暂停"; KEYCODE_MEDIA_STOP -> "停止"; KEYCODE_MEDIA_NEXT -> "下一首"
+        KEYCODE_MEDIA_PREVIOUS -> "上一首"; KEYCODE_MEDIA_PLAY -> "播放"; KEYCODE_MEDIA_PAUSE -> "暂停"
+        KEYCODE_MUSIC -> "音乐"; KEYCODE_VOICE_ASSIST -> "语音助手"; MAIN -> "主界面"; TEL -> "手机"
+        NAVI -> "导航"; MEDIA -> "multimedia"; VR_START -> "语音开始"; VR_STOP -> "语音结束"
+        NAVI_QUIT -> "退出导航"; NEXT_FOCUS -> "下一个焦点"; PRE_FOCUS -> "上一个焦点"
+        IN_FOCUS -> "进入焦点"; OUT_FOCUS -> "退出焦点"; MEDIA_FAVOR -> "收藏"
+        else -> "未知"
     }
 
     /** CustomKeyEvent body (already decrypted): action and keycode, or null if either is missing or out of range. */

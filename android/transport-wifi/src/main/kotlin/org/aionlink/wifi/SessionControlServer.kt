@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 data class ControlChannelStatus(
     val stage: String = "IDLE", val received: Int = 0, val heartbeatsReceived: Int = 0,
     val heartbeatsSent: Int = 0, val acksSent: Int = 0, val lastMethods: List<Int> = emptyList(),
-    val decryptFailures: Int = 0, val carConfig: String = "sin respuesta"
+    val decryptFailures: Int = 0, val carConfig: String = "无响应"
 )
 
 /** Header of a frame received from the car; the payload stays inside the channel. */
@@ -94,7 +94,7 @@ class SessionControlServer(
     @Volatile private var client: Socket? = null
     @Volatile private var closed = false
     @Volatile private var stage = "IDLE"
-    @Volatile private var carConfig = "sin respuesta"
+    @Volatile private var carConfig = "无响应"
 
     private fun publish(next: String? = null) {
         if (next != null) stage = next

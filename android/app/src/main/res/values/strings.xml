@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="touch_service_label">AionLink Open: táctil del vehículo</string>
-    <string name="touch_service_description">Reproduce en este teléfono los toques de la pantalla del vehículo durante una proyección AionLink que hayas iniciado. Solo realiza gestos y botones atrás/inicio/recientes; no lee el contenido de la pantalla.</string>
-    <string name="car_info_label">AionLink Open: música y navegación para el coche</string>
+    <string name="touch_service_label">AionLink Open：车机触控</string>
+    <string name="touch_service_description">在已启动的 AionLink 投屏过程中，在手机上复现车机屏幕的触摸操作。仅执行手势及返回/主页/最近任务按键；不会读取屏幕内容。</string>
+    <string name="car_info_label">AionLink Open：车机音乐与导航</string>
 </resources>
