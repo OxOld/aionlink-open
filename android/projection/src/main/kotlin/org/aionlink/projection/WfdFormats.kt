@@ -120,5 +120,5 @@ object WfdFormats {
         (width.toLong() * height * fps / 14).coerceIn(2_500_000L, 6_000_000L).toInt()
 
     /** Printable, bounded copy for diagnostics; the value describes the car display, not the user. */
-    fun safeExcerpt(value: String?): String = value?.filter { it in ' '..'~' }?.take(160) ?: "ausente"
+    fun safeExcerpt(value: String?): String = value?.filter { it in ' '..'~' }?.take(160) ?: "缺失"
 }

@@ -149,7 +149,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         val bridge = headunitPreviewBridge ?: return
         val next = org.aionlink.projection.CarKeys.KEYCODE_MEDIA_NEXT
         val sent = bridge.key(0, next) && bridge.key(1, next)
-        event("Android Auto 测试：下一键 ${if (sent) "enviada por el puente" else "no enviada (puente sin conexión)"}")
+        event("Android Auto 测试：下一键 ${if (sent) "已通过桥接发送" else "未发送（桥接未连接）"}")
     }
 
     fun stopHeadunitPreview() {
@@ -222,7 +222,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         session.startDiscovery(); event("模式：${if (iccoaOnly) "ICCOA FCFB" else "general Classic/BLE"}"); event("用户请求的蓝牙发现")
         discovery.start(iccoaOnly) { error ->
             if (error != null) { session.transportError(); event(error) }
-            else { session.discoveryFinished(); event("Candidatos UUID: ${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}"); event("Descubrimiento finalizado: ${discovery.devices.value.size} observaciones") }
+            else { session.discoveryFinished(); event("候选 UUID: ${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}"); event("发现结束：${discovery.devices.value.size} 条观测") }
         }
     }
     fun stop() { stopAll("用户已停止") }
@@ -241,7 +241,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         gatt.inspect(peerId, peer) { result ->
             if (result.stage == GattStage.INSPECTED) {
                 event("GATT 已检查并关闭：服务=${result.serviceCount}；UnionShare=${result.unionSharePresent}；无 ICCOA 会话")
-            } else event("GATT 检查：${result.stage}；${result.error ?: "sin detalle"}")
+            } else event("GATT 检查：${result.stage}；${result.error ?: "无详情"}")
         }
     }
     fun prepareConnection(peerId: String, readOnly: Boolean = false) {
@@ -367,10 +367,10 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         appendLine("本地进程：$runId；事件=${mutableEvents.value.size}；已省略的先前事件=$droppedEvents")
         appendLine("表单：${mutableCodeReadiness.value}；可见请求=${mutablePinRequest.value != null}；省略的键值")
         appendLine("本地尝试：$attemptNumber")
-        appendLine("Candidatos UUID: ${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}")
+        appendLine("候选 UUID：${discovery.devices.value.count { it.recognizedServices.isNotEmpty() }}")
         discovery.devices.value.forEach { peer ->
             appendLine("临时 ID=${peer.id}；传输=${peer.transport}；RSSI=${peer.rssi}；可连接=${peer.connectable}；已通告服务=${peer.observedServiceCount}")
-            appendLine("静态 UUID 指示=${peer.recognizedServices.sorted().joinToString().ifEmpty { "ninguno" } }；兼容性=未知")
+            appendLine("静态 UUID 指示=${peer.recognizedServices.sorted().joinToString().ifEmpty { "无" } }；兼容性=未知")
         }
         appendLine("不包括姓名、MAC 地址、PIN 码或原始广告数据。")
         val inspection = gatt.state.value
@@ -386,7 +386,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         appendLine("Preparaci\u00f3n: ${mutableConnectionNotice.value}")
         appendLine("网络：${network.state.value.stage}；模式=${network.state.value.mode}；${network.state.value.message}")
         appendLine("TCP AUTH 测试：${network.authProbe.value.stage}；结果 = ${network.authProbe.value.detail}；持续时间（毫秒）= ${network.authProbe.value.elapsedMs}；无负载")
-        appendLine("此过程中的 TCP AUTH 测试：${network.authProbeCount}；最后保留的结果=${network.lastAuthProbe?.detail ?: "ninguno"}；持续时间（毫秒）=${network.lastAuthProbe?.elapsedMs}")
+        appendLine("此过程中的 TCP AUTH 测试：${network.authProbeCount}；最后保留的结果=${network.lastAuthProbe?.detail ?: "无"}；持续时间（毫秒）=${network.lastAuthProbe?.elapsedMs}")
         appendLine("自动身份验证待处理：${pendingAutoPin.pending}；仅此一次尝试；代码已省略")
         appendLine("实验性 AUTH 请求：${network.authExchange.value.stage}；${network.authExchange.value.detail}；会话未确认")
         appendLine("PIN、MAC、SSID、PSK 和 ServerInfo 内容已省略。已连接的网络不涉及 ICCOA 身份验证。")
@@ -402,12 +402,12 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         appendLine("接收器 wfd_uibc_capability=${rtsp.sinkUibc}")
         appendLine(projection.auxiliary.value)
         val video = projection.stream.value
-        appendLine("投影模式：${if (projection.quality.carMode.value) "MODO COCHE (panel propio, pantalla apagada)" else "ESPEJO"}；" +
+        appendLine("投影模式：${if (projection.quality.carMode.value) "车机模式（自绘面板，手机息屏）" else "镜像"}；" +
             "音乐/导航访问=${CarInfoListener.granted(getApplication())}；Android Auto 接收器=${OpenHeadunit.label(getApplication())}")
-        appendLine("所选图像质量：${if (projection.quality.high.value) "ALTA (resolución de la pantalla del coche)" else "COMPATIBLE (1280x720)"}")
+        appendLine("所选图像质量：${if (projection.quality.high.value) "高（车机屏幕分辨率）" else "兼容（1280x720）"}")
         appendLine("视频：${video.stage}；${video.detail}；单元=${video.accessUnits}；RTP 数据报=${video.datagrams}；准备就绪的捕获=${ProjectionService.projection != null}；帧/秒=${video.fps}；慢速写入=${video.slowWrites}")
         val captured = ProjectionService.observation.value
-        appendLine("Android 截图：阶段=${captured.stage}；尺寸=${captured.width ?: "desconocido"}x${captured.height ?: "desconocido"}；可见=${captured.visible ?: "desconocido"}；未识别应用程序")
+        appendLine("Android 截图：阶段=${captured.stage}；尺寸=${captured.width ?: "未知"}x${captured.height ?: "未知"}；可见=${captured.visible ?: "未知"}；未识别应用程序")
         appendLine("启动器：已激活=${savings.launcher.value}；水平=${savings.landscape.value}；已选应用=${CarLauncherActivity.chosenCount(getApplication())}")
         appendLine("省电：最低亮度=${savings.enabled.value}；设置权限=${savings.canWrite}；电池：${savings.summary()}")
         appendLine("音频：${video.audio}；AAC 帧数 = ${video.audioFrames}")
@@ -417,7 +417,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         appendLine("USB：阶段=${cable.stage}；配件=${cable.accessories.size}；主机模式下的设备=${cable.hostDevices}；USB 报告的电源=${cable.usbPower}")
         cable.accessories.forEach { appendLine("临时附件=${it.id}；观察到的 ICCOA 标识符=${it.observedIccoa}；许可=${it.permission}") }
         appendLine("已接收的 USB =${cable.bytesRead}；帧数=${cable.frames}；已发送的实验请求=${cable.requestsSent}；已知端口=${cable.knownPorts.sorted()}")
-        appendLine("USB 详情=${cable.message ?: "sin incidencias registradas"}")
+        appendLine("USB 详情=${cable.message ?: "无异常记录"}")
         appendLine("不包括 USB 串行接口或有效载荷。USB 接口打开并不意味着 ICCOA 会话。")
         appendLine(virtualProbeJournal.snapshot())
         append(events.value.joinToString("\n"))

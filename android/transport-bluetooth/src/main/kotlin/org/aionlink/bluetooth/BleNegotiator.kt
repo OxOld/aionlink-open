@@ -96,24 +96,17 @@ class BleNegotiator(context: Context) {
                     return@dispatch
                 }
                 if (tx == null || rx == null || tx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0 ||
-                    rx.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0) {
+                    rx.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE) == 0) {
                     fail("缺少 UnionShare 的写入/通知特征"); return@dispatch
                 }
                 if ((payload?.size ?: 0) > minOf(512, mutable.value.mtu - 3)) {
                     fail("MTU 不足以发送 ClientInfo；未经验证的协议下不做分片"); return@dispatch
                 }
-                update(BootstrapStage.SUBSCRIBING, "Preparando respuesta ServerInfo")
+                update(BootstrapStage.SUBSCRIBING, "正在订阅 ServerInfo 通知")
                 if (!gatt.setCharacteristicNotification(rx, true)) { fail("未启用本地通知"); return@dispatch }
-                val descriptor = rx.getDescriptor(cccd)
-                if (descriptor == null) write(gatt) // OEM inspected client also enables local notifications only.
-                else {
-                    val ok = if (Build.VERSION.SDK_INT >= 33) gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
-                    else { @Suppress("DEPRECATION")
-                        descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                        @Suppress("DEPRECATION") gatt.writeDescriptor(descriptor)
-                    }
-                    if (!ok) fail("Android 拒绝了订阅请求")
-                }
+                // 部分车机（如长安 UNI-V）不响应 CCCD 写请求，却会在收到 ClientInfo 后直接以 Indication 推送 ServerInfo。
+                // 与小米 CarWith 的成功流程保持一致：只开启本地通知，立即写 ClientInfo，不等待 onDescriptorWrite。
+                write(gatt)
             }
             override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) = dispatch(gatt) {
                 if (mutable.value.stage == BootstrapStage.SUBSCRIBING && descriptor.uuid == cccd) {

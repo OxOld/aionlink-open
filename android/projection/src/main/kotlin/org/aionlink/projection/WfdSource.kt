@@ -14,10 +14,10 @@ import java.net.Socket
 data class WfdPlay(val sink: InetAddress, val rtpPort: Int, val mode: WfdVideoMode, val audioCodec: String?, val uibc: Boolean,
                    val rtpTcp: Socket? = null, val carDisplay: CarDisplayMode? = null)
 
-data class WfdStatus(val stage: String = "IDLE", val detail: String = "", val carDisplayMode: String = "ausente",
-                     val sinkVideoFormats: String = "ausente", val sinkAudioCodecs: String = "ausente",
-                     val sinkUibc: String = "ausente", val sinkRtpPorts: String = "ausente",
-                     val sinkOther: String = "ausente")
+data class WfdStatus(val stage: String = "IDLE", val detail: String = "", val carDisplayMode: String = "缺失",
+                     val sinkVideoFormats: String = "缺失", val sinkAudioCodecs: String = "缺失",
+                     val sinkUibc: String = "缺失", val sinkRtpPorts: String = "缺失",
+                     val sinkOther: String = "缺失")
 
 /**
  * Independent Wi-Fi Display (Miracast) source RTSP session, following the public WFD message sequence

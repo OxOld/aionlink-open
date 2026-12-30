@@ -83,7 +83,7 @@ class SessionControlServer(
             "get_app_list_response", "get_app_detail_info_request", "get_app_detail_info_response", "invoke_app",
             "app_state_changed", "app_list_changed", "poi_address", "call_info", "pick_up_call")
 
-        fun methodName(method: Int): String = if (method == 0) "ack" else METHOD_NAMES.getOrNull(method - 1) ?: "desconocido"
+        fun methodName(method: Int): String = if (method == 0) "ack" else METHOD_NAMES.getOrNull(method - 1) ?: "未知"
     }
     private val key = sessionKey.copyOf().also { sessionKey.fill(0) }
     private val sequence = AtomicLong(1)

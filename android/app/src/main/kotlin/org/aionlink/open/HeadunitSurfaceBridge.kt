@@ -50,12 +50,12 @@ class HeadunitSurfaceBridge(
                         audio?.let { putParcelable("audio", it.writeEnd) }
                     }
                 })
-            } catch (error: RemoteException) { report("陆运发货失败：${error.javaClass.simpleName}") }
+            } catch (error: RemoteException) { report("发送失败：${error.javaClass.simpleName}") }
             // The receiver holds its own duplicate now; ours must close so the pipe ends when the receiver stops.
             audio?.releaseWriteEnd()
         }
         override fun onServiceDisconnected(name: ComponentName) { remote = null; report("表面桥接已断开") }
-        override fun onBindingDied(name: ComponentName) { remote = null; report("地面服务已结束") }
+        override fun onBindingDied(name: ComponentName) { remote = null; report("桥接服务已结束") }
         override fun onNullBinding(name: ComponentName) { report("OpenHeadunit Lite 不提供表面桥接功能") }
     }
 
